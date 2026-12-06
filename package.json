@@ -98,7 +98,7 @@
     "istanbul": "^0.4.5",
     "jquery": "^4.0.0",
     "js-base64": "^2.4.5",
-    "qrcode": "1.2.0",
+    "qrcode": "1.5.4",
     "react": "^15.6.2",
     "react-base16-styling": "^0.5.1",
     "react-dom": "^15.6.2",
