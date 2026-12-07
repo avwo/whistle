@@ -226,6 +226,7 @@ pre {
 }
 .n-monospace {
   font-family: monospace;
+  font-size: 12px!important;
 }
 body .CodeMirror pre {
   font-family: consolas, monospace;

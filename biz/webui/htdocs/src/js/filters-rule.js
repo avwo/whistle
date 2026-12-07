@@ -2,6 +2,7 @@ var React = require('react');
 var HelpIcon = require('./help-icon');
 var util = require('./util');
 var ruleMixin = require('./rule-mixin');
+var Input = require('./input');
 
 var KW_TIPS = ' or regexp';
 var CASE_INSENSITIVE = ' (case-insensitive)';
@@ -123,7 +124,7 @@ var FiltersRule = React.createClass({
                   </optgroup>
                 </select>
                 {keyPlaceholder && self.renderAllHeaders(filter, disabled, 'w-190 mr-10', keyPlaceholder)}
-                <input type="text" data-name="value" value={filter.value} className="form-control w-filter-header-value" maxLength="100"
+                <Input type="text" data-name="value" value={filter.value} className="form-control w-filter-header-value" maxLength="100"
                   placeholder={option.placeholder} disabled={disabled} onChange={self.onChange} />
                 {self.renderButtons(filter, disabled, len)}
               </div>

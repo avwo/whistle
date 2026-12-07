@@ -72,6 +72,11 @@ var HttpsSettings = React.createClass({
             <CloseBtn />
             <div style={{marginBottom: 10}}>
               <HelpIcon docsUrl="gui/https.html" />
+              <select className="w-rootca-type" value={caType} onChange={self.selectCAType}>
+                <option value="crt">rootCA.crt</option>
+                <option value="cer">rootCA.cer</option>
+                <option value="pem">rootCA.pem</option>
+              </select>
               <a
                 style={{lineHeight: '30px'}}
                 title={caShortUrl}
@@ -80,11 +85,6 @@ var HttpsSettings = React.createClass({
               >
                 Download RootCA
               </a>
-              <select className="w-rootca-type" value={caType} onChange={self.selectCAType}>
-                <option value="crt">rootCA.crt</option>
-                <option value="cer">rootCA.cer</option>
-                <option value="pem">rootCA.pem</option>
-              </select>
             </div>
             <div className="w-rootca-url-wrap">
               <select className="w-rootca-url" value={caFullUrl} onChange={self.selectCAUrl}>

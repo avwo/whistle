@@ -670,7 +670,7 @@ var Online = React.createClass({
         ) : (server.ipv6Only ? '(IPv6)' : null)}
         <Dialog
           ref="confirmReload"
-          wstyle="w-confirm-reload w-confirm-reload-global"
+          wstyle="w-reload w-reload-global"
         >
           <div className="modal-body">
             <CloseBtn />

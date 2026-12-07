@@ -23,6 +23,7 @@ var UrlInput = require('./url-input');
 var RulesMiniEditor = require('./rules-mini-editor');
 var ReqType = require('./req-type');
 var UploadForm = require('./upload-form');
+var Input = require('./input');
 
 var METHODS = util.METHODS;
 var isStr = util.isStr;
@@ -1556,7 +1557,7 @@ var Composer = React.createClass({
           <div className="modal-body">
             <label>
               Times:
-              <input
+              <Input
                 ref="repeatTimes"
                 placeholder={'1-' + MAX_REPEAT_TIMES}
                 onKeyDown={self.repeatRequest}

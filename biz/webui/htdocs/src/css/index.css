@@ -180,26 +180,27 @@
   text-decoration: underline;
 }
 
-.w-choose-file-type .modal-dialog {
+.w-choose-type .modal-dialog {
   width: 500px;
 }
-.w-choose-file-type .modal-footer, .w-choose-file-type-label {
+
+.w-choose-label {
+  display: flex;
+  align-items: center;
+  margin: 5px 0;
+}
+.w-choose-type .modal-footer, .w-choose-label {
   white-space: nowrap;
 }
-.w-choose-file-type-label .form-control {
+.w-choose-label .form-control {
   margin-left: 10px;
   width: 330px;
   display: inline-block;
   font-weight: normal;
 }
-.w-choose-file-type-label select.form-control {
+.w-choose-label select.form-control {
   margin: 0 5px;
   width: 80px;
-}
-
-.w-confirm-import-dialog .modal-dialog {
-  width: 320px;
-  font-weight: bold;
 }
 
 .w-switch-layout {
@@ -328,8 +329,7 @@
 
 .w-rootca-type {
   width: 92px;
-  float: right;
-  margin: 3px 15px 0 0;
+  margin-right: 5px;
 }
 
 .w-rootca-url-wrap {

@@ -244,10 +244,9 @@
   top: -9px;
   right: -2px;
   font-size: var(--f-size);
-  -webkit-transform: scale(0.625, 0.625);
   transform: scale(0.625, 0.625);
   overflow: hidden;
-  padding: 11px 4px 10px 0;
+  padding: 9px 4px 10px 0;
 }
 .w-spinner span {
   display: block;

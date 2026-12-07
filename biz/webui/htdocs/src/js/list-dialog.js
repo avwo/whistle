@@ -12,6 +12,7 @@ var Icon = require('./icon');
 var CloseBtn = require('./close-btn');
 var ModalHeader = require('./modal-header');
 var DismissBtn = require('./dismiss-btn');
+var Input = require('./input');
 
 var TEMP_LINK_RE_G = /(?:^|\s)(?:[\w-]+:\/\/)?<?temp\/([\da-z]{64})(?:\.[\w-]+)?(?:$|\s)>?/mg;
 
@@ -49,18 +50,17 @@ var ListDialog = React.createClass({
   },
   donwload: function(data) {
     var refs = this.refs;
-    var input = refs.filename;
     var form = refs.exportData;
-    refs.exportName.value = input.value.trim();
+    refs.exportName.value = this.state.filename.trim();
     refs.data.value = util.strfy(data);
     form.submit();
-    input.value = '';
+    this.setState({ filename: '' });
   },
   filterFilename: function (e) {
     this.setState({ filename: util.formatFilename(e.target.value) });
   },
   getInputValue: function () {
-    return util.formatFilename(this.refs.filename.value.trim());
+    return util.formatFilename(this.state.filename.trim());
   },
   getRuleList: function (cb) {
     var self = this;
@@ -242,7 +242,7 @@ var ListDialog = React.createClass({
   onShare: function(err) {
     if (!err) {
       this.refs.dialog.hide();
-      this.refs.filename.value = '';
+      this.setState({ filename: '' });
     }
   },
   render: function () {
@@ -306,7 +306,7 @@ var ListDialog = React.createClass({
               }
             </div> : (onConfirm && !rulesModal ? null : <p style={{marginTop: 10, marginBottom: 5, whiteSpace: 'nowrap'}}>
                 Save as
-                <input
+                <Input
                   ref="filename"
                   value={state.filename}
                   onChange={self.filterFilename}

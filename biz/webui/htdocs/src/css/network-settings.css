@@ -112,6 +112,8 @@
 .w-ns-edit label {
   white-space: nowrap;
   margin-bottom: 10px;
+  display: flex;
+  align-items: center;
 }
 .w-ns-edit label span {
   display: inline-block;

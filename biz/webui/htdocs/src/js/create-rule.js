@@ -15,6 +15,7 @@ var Select = require('./custom-select');
 var util = require('./util');
 var ModalHeader = require('./modal-header');
 var ModalFooter = require('./modal-footer');
+var Input = require('./input');
 
 var getHideStyle = util.getHideStyle;
 var trigger = util.trigger;
@@ -258,7 +259,7 @@ var CreateRuleDialog = React.createClass({
           <span className="w-wildcard-symbol" style={wildcardStyle}>^</span>
           <UrlInput ref="urlInput" style={urlInputStyle} placeholder={placeholder} session={session} onChange={self.onPatternUrlChange} />
           <span className="w-regexp-symbol" style={regExpStyle}>/</span>
-          <input className={'form-control' + (isContains ? '' : ' mx-2')} type="text" placeholder={placeholder} maxLength="1024"
+          <Input className={'form-control' + (isContains ? '' : ' mx-2')} type="text" placeholder={placeholder} maxLength="1024"
             value={state.regexp} onChange={self.onRegExpChange} style={ignoreStyle} />
           <span className="w-regexp-symbol" style={regExpStyle}>/{ignoreCase ? 'i' : null}</span>
           <label className="ml-10" style={ignoreStyle}>

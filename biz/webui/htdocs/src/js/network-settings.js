@@ -15,6 +15,7 @@ var Prompt = require('./prompt');
 var message = require('./message');
 var ModalFooter = require('./modal-footer');
 var Select = require('./custom-select');
+var Input = require('./input');
 
 var DATA_KEY_TIPS = 'e.g. res.body or res.body:/"msgno":"(\w+)"/ ...';
 var URL_DEMO = ', e.g. https://example.com/path#xxx={WHISTLE_DATA}';
@@ -533,7 +534,7 @@ var Settings = React.createClass({
             <CloseBtn />
             <label>
               <span>Column Name:</span>
-              <input
+              <Input
                 onChange={self.onNameChange}
                 ref="newColumnName"
                 value={state.value}
@@ -544,7 +545,7 @@ var Settings = React.createClass({
             </label>
             <label>
             <span>Data Key:</span>
-              <input
+              <Input
                 onChange={self.onKeyChange}
                 value={state.key}
                 className="form-control"

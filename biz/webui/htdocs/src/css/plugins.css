@@ -124,11 +124,11 @@
 }
 .w-has-new-version :is(.w-plugins-version .w-new-version, .w-plugin-update-btn),
 .w-plugins-menu.w-plugin-update-btn,
-.w-about-dialog .w-new-version {
+.w-about .w-new-version {
   color: var(--c-risk) !important;
 }
 
-.w-about-dialog .w-new-version {
+.w-about .w-new-version {
   margin-left: 5px;
 }
 

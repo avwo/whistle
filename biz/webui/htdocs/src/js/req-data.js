@@ -19,6 +19,7 @@ var ModalHeader = require('./modal-header');
 var BackToBottomBtn = require('./back-to-bottom-btn');
 var Dialog = require('./dialog');
 var ModalFooter = require('./modal-footer');
+var Input = require('./input');
 
 var trigger = util.trigger;
 var addEvent = util.on;
@@ -1681,14 +1682,14 @@ var ReqData = React.createClass({
         <ContextMenu onClick={self.onClickContextMenu} ref="contextMenu" />
         <ContextMenu onClick={self.onClickHeadMenu} ref="headContextMenu" />
         <QRCodeDialog ref="qrcodeDialog" />
-        <Dialog ref="saveSessions" wstyle="w-choose-file-type">
+        <Dialog ref="saveSessions" wstyle="w-choose-type">
           <ModalHeader>
             Save Sessions
           </ModalHeader>
           <div className="modal-body">
-            <label className="w-choose-file-type-label w-save-sessions-label">
+            <label className="w-choose-label w-save-sessions-label">
               Save as
-              <input
+              <Input
                 ref="sessionsName"
                 onChange={self.filterSessionsName}
                 onKeyDown={self.saveSessions}

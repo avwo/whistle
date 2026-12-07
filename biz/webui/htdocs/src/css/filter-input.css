@@ -93,40 +93,36 @@
 
 .w-type-bar {
   display: flex;
-  height: 26px;
-  align-items: center;
-  white-space: nowrap;
-  overflow-x: auto;
   background: var(--b-bar);
+  padding: 3px 10px 4px 0;
 }
 
-.w-type-bar span {
+.w-type-bar>div {
   margin-left: 10px;
   border: var(--v-border);
   border-radius: 3px;
-  padding: 0 6px;
-  height: 18px;
-  font-size: var(--f-size);
+  padding: 2px 6px;
+  font-size: 12px;
   box-sizing: border-box;
   display: flex;
-  align-items: center;
   justify-content: center;
   background-color: var(--b-default);
   min-width: 32px;
   position: relative;
 }
 
-.w-type-bar span:hover {
+.w-type-bar>div:hover {
   border-color: var(--b-btn-hover);
   background: var(--b-btn-hover);
 }
 
-.w-type-bar i {
+.w-type-bar .glyphicon {
   display: flex;
-  line-height: 9px;
+  align-items: center;
   justify-content: center;
   width: 12px;
   height: 12px;
+  font-size: 8px;
   border-radius: 100%;
   position: absolute;
   top: -5px;
@@ -136,7 +132,7 @@
   cursor: pointer;
 }
 
-.w-type-bar span:is(:active, .w-active) {
+.w-type-bar>div:is(:active, .w-active) {
   border-color: var(--b-btn-active);
   background: var(--b-btn-active);
   color: var(--c-default);

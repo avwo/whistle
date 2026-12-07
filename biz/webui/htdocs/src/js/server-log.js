@@ -107,21 +107,20 @@ var ServerLog = React.createClass({
         <div ref="svrContainer" className="fill w-log-ctn">
           <ul ref="svrContent">
             {logs.map(function (log) {
-              var upper = log.level.toUpperCase();
+              var logLevel = log.level;
               var text =
                 'Date: ' +
                 util.toDateStr(log.date) +
-                ' (Level: ' + upper + ')' +
+                ' (Level: ' + logLevel.toUpperCase() + ')' +
                 '\r\n' + log.text;
-              var hide = getHide(log.hide || (level && log.level !== level));
+              var hide = getHide(log.hide || (level && logLevel !== level));
               if (!hide) {
                 ++index;
               }
               return (
                 <li
                   key={log.id}
-                  title={upper}
-                  className={'w-log-item w-' + log.level + hide}
+                  className={'w-log-item w-' + logLevel + hide}
                 >
                   {self.renderCopy(text)}
                   <pre>

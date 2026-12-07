@@ -1,10 +1,12 @@
 var React = require('react');
 var $ = require('jquery');
+var findDOMNode = require('react-dom').findDOMNode;
 var util = require('./util');
 var PropsEditor = require('./props-editor');
 var CloseBtn = require('./close-btn');
 var Icon = require('./icon');
 var win = require('./win');
+var Input = require('./input');
 
 var PROTOCOL_RE = /^[\w-]+:\/\//;
 var getHideStyle = util.getHideStyle;
@@ -85,7 +87,7 @@ var UrlInput = React.createClass({
       url = url ? state.protocol + state.url : '';
       if (url !== self._curUrl) {
         self._curUrl = url;
-        onChange(url, self.refs.urlInput);
+        onChange(url, findDOMNode(self.refs.urlInput));
       }
     }
   },
@@ -101,7 +103,7 @@ var UrlInput = React.createClass({
     self.handleChange();
   },
   shake: function() {
-    var input = $(this.refs.urlInput);
+    var input = $(findDOMNode(this.refs.urlInput));
     util.shakeElem(input);
     util.focus(input);
   },
@@ -388,7 +390,7 @@ var UrlInput = React.createClass({
             return <option value={p}>{p || 'Custom'}</option>;
           })}
         </select>
-        <input
+        <Input
           ref="urlInput"
           disabled={disabled}
           value={state.url}
