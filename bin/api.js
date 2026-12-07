@@ -1,7 +1,9 @@
 
 var http = require('http');
 var extend = require('extend');
+var fs = require('fs');
 var STATUS_CODES = require('http').STATUS_CODES || {};
+var path = require('path');
 var use = require('./use');
 var util = require('./util');
 var unzip = require('../lib/util/zlib').unzip;
@@ -12,12 +14,74 @@ var getReqOpts = use.getReqOpts;
 var isUtf8 = common.isUtf8;
 var getHttpMeta = common.getHttpMeta;
 var isString = common.isString;
+var toString = common.toString;
+var noSpace = common.noSpace;
+var policyFile = path.join(common.getHomedir(), '.whistle_api_policy');
+/**
+ * 版本来源策略的合法取值列表。
+ *
+ * - 'cliClient'：命令行版本优先，客户端版本兜底
+ * - 'clientCli'：客户端版本优先，命令行版本兜底
+ * - 'cli'      ：只使用命令行版本
+ * - 'client'   ：只使用客户端版本
+ *
+ * @type {ReadonlyArray<string>}
+ */
+var POLICY = ['cliClient', 'cli', 'clientCli', 'client'];
+
+/**
+ * 当前生效的版本来源策略，默认取 POLICY 的第一项（'cliClient'）。
+ * 可通过 setPolicy() 修改，通过 getPolicy() 读取。
+ *
+ * @type {string}
+ */
+var policy = formatPolicy(common.readFileTextSync(policyFile));
+
+function formatPolicy(p) {
+  return POLICY.indexOf(p) === -1 ? POLICY[0] : p;
+}
+
+exports.POLICY = POLICY;
+
+/**
+ * 设置版本来源策略。
+ *
+ * 若传入的值不在 POLICY 中，则回退为默认策略 POLICY[0]（'cliClient'）。
+ *
+ * @param {string} p - The policy to set.
+ *   支持的策略值包括 'cliClient'、'cli'、'clientCli'、'client'：
+ *   - 'cliClient'：命令行版本优先，客户端版本兜底
+ *   - 'cli'      ：只使用命令行版本
+ *   - 'clientCli'：客户端版本优先，命令行版本兜底
+ *   - 'client'   ：只使用客户端版本
+ * @returns {void}
+ */
+exports.setPolicy = function (p) {
+  policy = formatPolicy(p);
+  try {
+    fs.writeFileSync(policyFile, policy);
+  } catch (e) {}
+};
+
+/**
+ * 获取当前生效的版本来源策略。
+ *
+ * @returns {string} 当前策略值，取值见 POLICY。
+ */
+exports.getPolicy = function() {
+  return policy;
+};
 
 function getOptions() {
   return new Promise((resolve, reject) => {
-    getConfig(function(e, conf) {
+    var index = POLICY.indexOf(policy);
+    var isClient = index > 1;
+    getConfig(isClient, function(e, conf) {
       if (e) {
-        return getConfig(true, function(err, config) {
+        if (index % 2) {
+          return reject(e);
+        }
+        return getConfig(!isClient, function(err, config) {
           if (err) {
             return reject(err);
           }
@@ -62,7 +126,7 @@ function createFile(data) {
   if (Buffer.isBuffer(data)) {
     data = { base64: data.toString('base64') };
   } else {
-    data = { value: common.toString(data) };
+    data = { value: toString(data) };
   }
   return request({ url: 'temp/create', data: data }).then(function(data) {
     return data.filepath;
@@ -299,7 +363,7 @@ exports.network = {
       if (Buffer.isBuffer(options.body)) {
         base64 = options.body.toString('base64');
       } else {
-        body = common.toString(options.body);
+        body = toString(options.body);
       }
     } else if (options.base64) {
       base64 = options.base64;
@@ -475,7 +539,7 @@ function getUtf8Buf(data, charset) {
   if (isString(data)) {
     data = Buffer.from(data, 'base64');
   } else if (!Buffer.isBuffer(data)) {
-    return Buffer.from(common.toString(data));
+    return Buffer.from(toString(data));
   }
   return common.getUtf8Buf(data, charset);
 }
@@ -560,9 +624,759 @@ function getTimings(session) {
     total: getDiffTime(startTime, endTime) // 总耗时
   };
 }
+// 支持从本地文件或远程 URL 加载操作值的协议列表
+var REMOTE_LOAD_PROTOS = ['reqHeaders', 'reqCors', 'reqCookies', 'pathReplace', 'urlParams',
+  'reqMerge', 'reqReplace', 'auth', 'tlsOptions', 'reqBody', 'reqPrepend', 'reqAppend', 'resHeaders',
+  'resCors', 'resCookies', 'resReplace', 'resMerge', 'trailers', 'resBody', 'resPrepend', 'resAppend',
+  'htmlAppend', 'jsAppend', 'cssAppend,', 'htmlBody', 'jsBody', 'cssBody', 'htmlPrepend', 'jsPrepend',
+  'cssPrepend', 'frameScript', 'reqScript', 'resScript', 'log', 'file', 'tpl', 'xfile', 'xtpl', 'rawfile',
+  'xrawfile'];
+// 匹配位置字段列表
+var PATTERN_FIELDS = ['url', 'm', 'method', 'reqH', 'reqHeader', 'reqHeaders',
+  'b', 'body', 'reqBody', 's', 'statusCode', 'status', 'resH', 'resHeader', 'resHeaders'];
+// 随机 key 的递增索引，超过上限后回绕，避免长度无限增长
+var randomIndex = 0;
+
+function toHex(num) {
+  return num.toString(16);
+}
+
+/**
+ * 生成一个随机且尽量唯一的 key，用获取操作内容的标识。
+ *
+ * 组成：`prefix` + `_` + 十六进制递增索引 + 十六进制时间戳 + 十六进制随机数（不含扩展名）。
+ * 递增索引超过 999999 时回绕为 0，避免长度无限增长。
+ *
+ * @param {string} [prefix] - key 前缀，缺省为 `'key'`。
+ * @returns {string} 形如 `prefix_1a2b3c4d5e6f7a8` 的随机 key。
+ */
+function getRandomKey(prefix) {
+  if (randomIndex > 999999) {
+    randomIndex = 0;
+  }
+  return (prefix || 'key') + '_' + toHex(randomIndex++) + toHex(Date.now()) + toHex(Math.ceil(Math.random() * 1000000));
+}
+
+/**
+ * 把 value 包装成一段以 key 命名的 Markdown 围栏代码块，用于在纯文本协议中内联传递内容。
+ *
+ * 围栏反引号数量从 3 开始动态计算：若 value 中已存在连续 N 个反引号，则围栏至少使用 N+1 个，
+ * 保证围栏不会被内容中的反引号提前闭合。
+ *
+ * @param {string} value - 需要内联的内容。
+ * @param {string} key - 代码块标识（通常为 {@link getRandomKey} 的返回值）。
+ * @returns {string} 形如 "```` key\nvalue\n````" 的字符串。
+ */
+function getInlineValue(value, key) {
+  var count = 3;
+  var result = value.match(/^```+/mg);
+  if (result) {
+    result = result.map(function(item) {
+      return item.length;
+    });
+    for (var i = 0, len = result.length; i <= len; i++) {
+      if (result.indexOf(count) === -1) {
+        break;
+      }
+      ++count;
+    }
+  }
+  var boundary = Array(count + 1).join('`');
+  return boundary + ' ' + key + '\n' + value + '\n' + boundary;
+}
+
+/**
+ * 校验并规范化请求头 / 响应头的 key。
+ *
+ * 非字符串、或含 HTTP token 合法字符集（`\w` 及 `!#$%&'*+.^`|~-`）之外字符的 key 会被视为空，
+ * 合法 key 统一转小写；最终为空则抛出异常。
+ *
+ * @param {string} key - 待校验的 header key。
+ * @param {string} name - 字段名，仅用于拼接错误信息。
+ * @returns {string} 小写后的合法 key。
+ * @throws {Error} 当 key 缺失或非法时抛出。
+ */
+function getHeaderKey(key, name) {
+  key = isString(key) && !/[^\w!#$%&'*+.^`|~-]/.test(key) ?  key.toLowerCase() : '';
+  if (!key) {
+    throw new Error(name + ' missing the required key field');
+  }
+  return key;
+}
+
+/**
+ * 根据模式项生成过滤器协议串。
+ *
+ * 协议前缀由 `item.exclude` 决定：为 true 时是 `excludeFilter://`，否则是 `includeFilter://`。
+ * 拼接规则：`protocol + name + (key ? '.' : ':') + (key ? key + ':' : '') + value`。
+ * 例：`{ value: 'GET', exclude: false }` + `name='m'` → `includeFilter://m:GET`；
+ *     `name='reqH'` + `key='user-agent'` → `includeFilter://reqH.user-agent:...`。
+ *
+ * @param {{ value: string, exclude?: boolean }} item - 模式项。
+ * @param {string} [name] - 字段名（如 `m`、`reqH`）。
+ * @param {string} [key] - header 类字段的 key。
+ * @returns {string} 形如 `includeFilter://m:GET` 的过滤器串。
+ */
+function createFilter(item, name, key) {
+  var protocol = (item.exclude ? 'ex' : 'in') + 'cludeFilter://';
+  name = name ? name + (key ? '.' : ':') : '';
+  key = key ? key + ':' : '';
+  return protocol + name + key + item.value;
+}
+
+/**
+ * 规范化 URL 路径：为缺少路径部分的 host 自动补 `**&#47;` 或 `**&#47;**`，并处理协议前缀的 `^` 标记。
+ *
+ * - 已以 `//` 或 `^//` 开头：原样返回（无需补路径）；
+ * - 首个分隔符为 `/`：在协议前缀后补 `**&#47;`；
+ * - 首个分隔符为 `?` 或 `.`：补 `**&#47;**`，并视情况补 `^`（表示从协议开头匹配）。
+ *
+ * @param {string} url - 待格式化的 URL 模式。
+ * @returns {string} 格式化后的 URL 模式。
+ */
+function formatPath(url) {
+  if (/^\^?\/\//.test(url)) {
+    return url;
+  }
+  return url.replace(/^(\^?(?:https?:\/\/|wss?:\/\/)?)([/?.])/, function(_, prefix, flag) {
+    return flag === '/' ? prefix + '**/' : (prefix[0] === '^' ? prefix : '^' + prefix) + '**/**' + flag;
+  });
+}
+
+/**
+ * 将单个 url 模式项转换为统一的 `{ value, exclude }` 结构。
+ *
+ * - 以 `?` 开头：前缀 `^**&#47;**`（查询串匹配）；
+ * - 形如 `/.../flags` 的正则、或以 `//` 开头（协议）：直接返回 {@link formatPath} 的结果；
+ * - 其余情况（单个 `/` 开头且非正则）：前缀 `**`。
+ *
+ * @param {{ value: string, exclude?: boolean }} item - url 模式项。
+ * @returns {{ value: string, exclude: boolean|undefined }} 规范化后的模式项。
+ */
+function formatUrlPattern(item) {
+  var value = item.value;
+  var prefix;
+  if (value[0] === '?') {
+    prefix = '^**/**';
+  } else {
+    var isRegExp = common.isRegExp(value);
+    if (isRegExp || value[0] !== '/' || value[1] === '/') {
+      return { value: isRegExp ? value : formatPath(value), exclude: item.exclude };
+    }
+  }
+  return { value: (prefix || '**') + value, exclude: item.exclude };
+}
+
+/**
+ * 判断字符串是否为过滤器协议串（`includeFilter://` 或 `excludeFilter://` 开头）。
+ *
+ * @param {string} str - 待判断的字符串。
+ * @returns {boolean} 是过滤器串返回 true。
+ */
+function isFilter(str) {
+  return /^(?:in|ex)cludeFilter:\/\//.test(str);
+}
+
+/**
+ * 将 RegExp 转换为模式字符串，并把其中的空格转义为 `\s`。
+ *
+ * 若空格前已有奇数个反斜杠，会先补一个反斜杠，避免转义歧义。
+ * 非 RegExp 输入返回 `undefined`，由调用方通过 `|| item` / `|| String(value)` 兜底。
+ *
+ * @param {*} item - 任意值。
+ * @returns {string|undefined} 转换后的字符串；非 RegExp 时返回 undefined。
+ */
+function regexpToString(item) {
+  if (item instanceof RegExp) {
+    return item.toString().replace(/(\\*) /g, function(_, slash) {
+      if (slash.length % 2) {
+        slash += '\\';
+      }
+      return slash + '\\s';
+    });
+  }
+}
+
+/**
+ * Create a pattern string from a list of pattern items.
+ *
+ * `list` 支持以下三种形态（与文末附带的 JSON Schema 一致）：
+ *   1. string —— 不含空白字符的字符串项；
+ *   2. { name?: string, key?: string, value: string|boolean|number, exclude?: boolean }
+ *      —— 单个命名项：
+ *        · `name` 可选，缺省或空串时按 `url` 处理，且必须落在 `PATTERN_FIELDS` 中；
+ *        · `key` 可选，用于请求头/响应头类字段；
+ *        · `value` 必填，为不含空白字符的非空字符串、布尔值或数字；
+ *        · `exclude` 可选，布尔值，仅对 `url` 分支生效：为 true 时该项作为排除模式，
+ *          即使尚无 url 主模式也追加为普通模式项（对应函数体 `if (urlPattern || item.exclude)`）。
+ *   3. Array<string | 上述对象> —— 由字符串项与命名项混排组成的数组。
+ *
+ * 处理规则：
+ *   - 字符串项：若尚无 url 主模式，且不是 `includeFilter://` / `excludeFilter://`
+ *     这类过滤器串，则作为 url 主模式；否则直接追加为普通模式项；
+ *   - 对象项：`name` 为空时归一化为 `url`；不在 `PATTERN_FIELDS` 内、`value` 为
+ *     null/undefined、或 `value` 含空白字符的项会被忽略（静默跳过）；
+ *   - `name` 别名归一化后交给 `createFilter` 生成模式，并按 `result` 去重：
+ *       · `m` / `method`                       → `m`
+ *       · `b` / `body` / `reqBody`             → `b`
+ *       · `s` / `statusCode` / `status`        → `s`
+ *       · `reqH` / `reqHeader` / `reqHeaders`  → `reqH`（需 `key`，经 `getHeaderKey` 取值）
+ *       · `resH` / `resHeader` / `resHeaders`  → `resH`（需 `key`，经 `getHeaderKey` 取值）
+ *       · `url`                                → 经 `formatUrlPattern` 处理；若已有 url 主模式
+ *                                                或该项 `exclude` 为 true，作为普通模式追加，
+ *                                                否则作为 url 主模式；
+ *   - 结尾若存在 url 主模式或已有模式项，把 url 主模式（缺省为 `*`）放到最前面，
+ *     即结果至少包含一个 url 主模式。
+ *
+ * @param {Array|Object|string} list - 模式项集合：可为单个字符串、单个
+ *   {name, key, value, exclude} 对象，或由上述项组成的数组。
+ * @returns {string} 以空格连接的模式字符串；`list` 为空或去空后长度为 0 时返回空字符串；
+ *   否则以空格分隔、首项为 url 主模式（无显式 url 时为 `*`）。
+ *
+ * @example
+ * createPattern('');
+ * // => ''
+ *
+ * createPattern([]);
+ * // => ''
+ *
+ * // 仅含非 url 模式时，自动补 url 主模式 '*'
+ * createPattern({ name: 'm', value: 'GET' });
+ * // '* includeFilter://m:GET'
+ *
+ * // exclude: true 时，即使没有 url 主模式也作为普通模式追加
+ * createPattern({ name: 'url', value: 'a.com' });
+ * // => 'a.com'
+ *
+ * createPattern([{ name: 'url', value: /a\.com/i }, { name: 'm', value: 'GET', exclude: true }]);
+ * // => '/a\.com/i excludeFilter://m:GET'
+ *
+ * createPattern([{ name: 'url', value: /a\.com/i, exclude: true }, { name: 'm', value: 'GET' }]);
+ * // => '* excludeFilter:///a\.com/i includeFilter://m:GET'
+ *
+ * @see 下方 JSON Schema 描述了 `list` 允许的结构：
+ * {
+ *   "$schema": "https://json-schema.org/draft/2020-12/schema",
+ *   "$defs": {
+ *     "noSpaceString": {
+ *       "type": "string",
+ *       "pattern": "^\\S+$"
+ *     },
+ *     "nameEnum": {
+ *       "type": "string",
+ *       "enum": [
+ *         "", "url",
+ *         "m", "method",
+ *         "reqH", "reqHeader", "reqHeaders",
+ *         "b", "body", "reqBody",
+ *         "s", "statusCode", "status",
+ *         "resH", "resHeader", "resHeaders"
+ *       ]
+ *     }
+ *   },
+ *   "oneOf": [
+ *     { "$ref": "#/$defs/noSpaceString" },
+ *     {
+ *       "type": "object",
+ *       "properties": {
+ *         "name": {
+ *           "$ref": "#/$defs/nameEnum",
+ *           "default": "url",
+ *           "description": "可选。缺省或为空字符串时，业务上默认视为 url；JSON Schema 的 default 仅为注解，不会自动填充。"
+ *         },
+ *         "key": {
+ *           "$ref": "#/$defs/noSpaceString",
+ *           "description": "可选；若出现，必须是不含空白字符的非空字符串。"
+ *         },
+ *         "value": {
+ *           "description": "必填；为不含空白字符的非空字符串、布尔值或数字。",
+ *           "oneOf": [
+ *             { "$ref": "#/$defs/noSpaceString" },
+ *             { "type": "boolean" },
+ *             { "type": "number" }
+ *           ]
+ *         },
+ *         "exclude": {
+ *           "type": "boolean",
+ *           "description": "可选。为 true 时该项作为排除模式，启用 excludeFilter 功能"
+ *         }
+ *       },
+ *       "required": ["value"],
+ *       "additionalProperties": false
+ *     }
+ *   ]
+ * }
+ */
+
+function createPattern(list) {
+  if (!list) {
+    return '';
+  }
+  if (!Array.isArray(list)) {
+    list = [list];
+  }
+  var len = list.length;
+  if (!len) {
+    return '';
+  }
+  var result = [];
+  var urlPattern;
+  var key;
+  var push = function(p) {
+    if (result.indexOf(p) === -1) {
+      result.push(p);
+    }
+  };
+  var add = function(item, name, key) {
+    push(createFilter(item, name, key));
+  };
+  list.forEach(function(item) {
+    if (!item) {
+      return;
+    }
+    item = regexpToString(item) || item;
+    if (noSpace(item)) {
+      if (urlPattern || isFilter(item)) {
+        push(item);
+      } else {
+        urlPattern = item;
+      }
+      return;
+    }
+    var name = item.name || 'url';
+    if (PATTERN_FIELDS.indexOf(name) === -1) {
+      return;
+    }
+    var value = item.value;
+    if (value == null) {
+      return;
+    }
+    value = regexpToString(value) || String(value);
+    if (!noSpace(value)) {
+      return;
+    }
+    item.value = value;
+    switch(name) {
+    case 'url':
+      item = formatUrlPattern(item);
+      if (urlPattern || item.exclude) {
+        add(item);
+      } else if (isFilter(value)) {
+        push(value);
+      } else {
+        urlPattern = value;
+      }
+      return;
+    case 'm':
+    case 'method':
+      return add(item, 'm');
+    case 'reqH':
+    case 'reqHeader':
+    case 'reqHeaders':
+      key = getHeaderKey(item.key);
+      return add(item, 'reqH', key);
+    case 'b':
+    case 'body':
+    case 'reqBody':
+      return add(item, 'b');
+    case 's':
+    case 'statusCode':
+    case 'status':
+      return add(item, 's');
+    case 'resH':
+    case 'resHeader':
+    case 'resHeaders':
+      key = getHeaderKey(item.key);
+      return add(item, 'resH', key);
+    }
+  });
+  if (urlPattern || result.length) {
+    result.unshift(urlPattern || '*');
+  }
+  return result.join(' ');
+}
+
+/**
+ * Create an operation string from a list of operation items.
+ *
+ * `list` 支持以下三种形态（与文末附带的 JSON Schema 一致）：
+ *   1. string —— 单个字符串操作项；
+ *   2. { name: string, value?: string | object } —— 单个命名操作项；
+ *      `name` 不能包含空白字符（pattern `^\S+$`），`value` 可为字符串或对象；
+ *   3. Array<{ name: string, value?: string | object }> —— 由命名操作项组成的数组。
+ *
+ * 序列化规则：
+ *   - 命名项统一输出为 `name://value`；`name` 末尾的 `:/` 或 `://` 会被去除；
+ *   - `value` 为空或不含空白字符时直接内联拼接；若协议支持远程加载（REMOTE_LOAD_PROTOS）
+ *     且 `value` 非空，则渲染为 `name://(value)`；
+ *   - `value` 含空白字符时：
+ *       · 支持远程加载的协议，或 `ua` 协议：把 `value` 抽取为独立的 `{key}` 占位块，
+ *         追加到结果末尾，主串中用 `name://{key}` 引用（避免含空格的协议内容被错误切分）；
+ *       · 其他协议：不支持含空格的 `value`，记录该协议名并在最后抛出错误；
+ *   - 空值项（null / undefined / 空串 / 无 `name`）会被过滤掉。
+ *
+ * @param {Array|Object|string} list - 操作项集合：可为单个字符串、单个 {name, value} 对象，
+ *   或由上述对象组成的数组。
+ * @returns {string} 格式化后的操作字符串；`list` 为空时返回空字符串。
+ * @throws {Error} 当非远程协议（且非 `ua`）的 `value` 含空白字符时抛出，
+ *   消息形如 `name1, name2 protocol opValue cannot contain spaces`。
+ *
+ * @example
+ * createOperation('');
+ * // => ''
+ *
+ * createOperation(['foo', 'bar']);
+ * // => 'foo bar'
+ *
+ * createOperation({ name: 'foo', value: 'bar' });
+ * // => 'foo://bar'   // value 不含空白时直接内联
+ *
+ * @see 下方 JSON Schema 描述了 `list` 允许的结构：
+ * {
+ *   "$schema": "https://json-schema.org/draft/2020-12/schema",
+ *   "$defs": {
+ *     "namedValue": {
+ *       "type": "object",
+ *       "properties": {
+ *         "name": {
+ *           "type": "string",
+ *           "pattern": "^\\S+$"
+ *         },
+ *         "value": {
+ *           "oneOf": [
+ *             { "type": "string" },
+ *             { "type": "object" }
+ *           ]
+ *         }
+ *       },
+ *       "required": ["name"],
+ *       "additionalProperties": false
+ *     }
+ *   },
+ *   "oneOf": [
+ *     {
+ *       "type": "string",
+ *       "pattern": "^\\S+$"
+ *     },
+ *     { "$ref": "#/$defs/namedValue" },
+ *     {
+ *       "type": "array",
+ *       "items": { "$ref": "#/$defs/namedValue" }
+ *     }
+ *   ]
+ * }
+ */
+function createOperation(list) {
+  if (!list) {
+    return '';
+  }
+  if (!Array.isArray(list)) {
+    list = [list];
+  }
+  var errorsProtocols = [];
+  var values = [];
+  list = list.map(function(item) {
+    if (!item || typeof item === 'string') {
+      return item;
+    }
+    var name = item && item.name;
+    name = noSpace(name) && name.replace(/:\/*$/, '');
+    if (!name) {
+      return;
+    }
+    var value = toString(item.value);
+    var supportRemoteLoad = REMOTE_LOAD_PROTOS.indexOf(name) !== -1;
+    if (!supportRemoteLoad) {
+      value = value.trim();
+    }
+    if (!value || noSpace(value)) {
+      if (value && name !== 'log' && (supportRemoteLoad || (value[0] === '(' && value[value.length - 1] === ')'))) {
+        value = '(' + value + ')';
+      }
+      return name + '://' + value;
+    }
+    // ua 不支持从本地路径或远程 URL 加载内容，但操作内容支持空格
+    if (!supportRemoteLoad && name !== 'ua') {
+      errorsProtocols.push(name);
+      return '';
+    }
+    var key = getRandomKey(name);
+    values.push(getInlineValue(value, key));
+    return name + '://' + '{' + key + '}';
+  });
+  if (errorsProtocols.length) {
+    throw new Error(errorsProtocols.join(', ') + ' protocol opValue cannot contain spaces');
+  }
+  return list.filter(noSpace).join(' ') + (values.length ? '\n\n' + values.join('\n\n') : '');
+}
+
+
+/**
+ * Create a rule string by combining a pattern string and an operation string.
+ *
+ * 依次调用 `createPattern(data.pattern)` 与 `createOperation(data.operation)`，
+ * 用单个空格 `' '` 将两者拼接为一个规则字符串。
+ *
+ * 拼接规则：
+ *   - pattern 侧：`createPattern(data.pattern)` 返回 falsy（空串 `''`、`undefined` 等）时，
+ *     回退为 `'*'`；否则使用其返回值。因此正常情况下不会出现前导空格。
+ *   - operation 侧：直接使用 `createOperation(data.operation)` 的返回值，**不做空值回退**。
+ *     若其返回 `''`，结果会带尾随空格；若两者皆空，结果为 `'* '`。
+ *   - 因此返回值形态为 `"<pattern> <operation>"`：pattern 缺省为 `'*'`，
+ *     operation 缺省为 `''`（此时产生尾随空格）。
+ *
+ * @param {Object} data - 规则数据对象，必须存在；为 `null` / `undefined` 时会在访问
+ *   `data.pattern` 处抛出 `TypeError`。
+ * @param {Array|Object|string} [data.pattern] - 传给 `createPattern` 的 pattern 项，
+ *   形态见 `createPattern` 的说明，支持以下三种：
+ *     · `string` —— 不含空白字符的字符串项；
+ *     · `{ name?, key?, value, exclude? }` —— 单个命名项：
+ *        `name` 缺省或空串时按 `url` 处理；`key` 用于请求头/响应头类字段；
+ *        `value` 必填，为不含空白字符的非空字符串、布尔值或数字；
+ *        `exclude` 仅对 `url` 分支生效，为 true 时该项作为排除模式；
+ *     · `Array<string | 上述对象>` —— 由字符串项与命名项混排组成的数组。
+ *   缺省或为空时，pattern 部分回退为 `'*'`。
+ * @param {Array|Object|string} [data.operation] - 传给 `createOperation` 的 operation 项，
+ *   形态见 `createOperation` 的说明，支持以下三种：
+ *     · `string` —— 单个字符串操作项；
+ *     · `{ name, value? }` —— 单个命名操作项，`name` 不能含空白字符，
+ *       输出时末尾的 `:/` 或 `://` 会被去除；`value` 可为字符串或对象；
+ *     · `Array<string | { name, value? }>` —— 由字符串项与命名项组成的数组。
+ *   缺省或为空时，operation 部分为空，结果会带尾随空格。
+ * @returns {string} 形如 `"<pattern> <operation>"` 的规则字符串：
+ *   - pattern 与 operation 均有效：`"<pattern> <operation>"`；
+ *   - pattern 为空、operation 有效：`"* <operation>"`；
+ *   - pattern 有效、operation 为空：`"<pattern> "`（尾随空格）；
+ *   - 两者皆空：`"* "`。
+ * @throws {TypeError} 当 `data` 为 `null` / `undefined` 时，访问 `data.pattern` 会抛出。
+ * @throws {Error} 当 `createOperation` 遇到非远程协议（且非 `ua`）的 `value` 含空白字符时抛出，
+ *   消息形如 `name1, name2 protocol opValue cannot contain spaces`；该异常会从本函数透传，
+ *   `createRule` 不捕获。
+ *
+ * @example
+ * // pattern 与 operation 均有效
+ * createRule({
+ *   pattern: { name: 'url', value: 'a.com' },
+ *   operation: { name: 'reqHeaders', value: 'x=1' }
+ * });
+ * // => 'a.com reqHeaders://x=1'
+ *
+ * @example
+ * // pattern 为空，回退为 '*'
+ * createRule({ pattern: '', operation: { name: 'reqHeaders', value: 'x=1' } });
+ * // => '* reqHeaders://x=1'
+ *
+ * @example
+ * // operation 为空，结果带尾随空格
+ * createRule({ pattern: { name: 'url', value: 'a.com' } });
+ * // => 'a.com '
+ *
+ * @example
+ * // 两者皆空
+ * createRule({});
+ * // => '* '
+ *
+ * @example
+ * // pattern 为数组，含排除项与命名项
+ * createRule({
+ *   pattern: [
+ *     { name: 'url', value: 'a.com', exclude: true },
+ *     { name: 'm', value: 'GET' }
+ *   ],
+ *   operation: 'foo'
+ * });
+ * // => '* excludeFilter:///a\.com/i includeFilter://m:GET foo'
+ *
+ * @remarks
+ * - pattern 侧：`||` 只拦截 falsy 值。按 `createPattern` 的契约，其应返回 `''` 或
+ *   有效字符串，因此正常不会出现仅含空白的返回值；若未来实现返回仅含空白的字符串
+ *   （如 `'  '`，truthy），则不会被回退为 `'*'`，结果会多出空格。
+ * - operation 侧：本函数**不对 `createOperation` 做空值处理**。若其返回空字符串，
+ *   结果会出现尾随空格（如 `'<pattern> '`）；两者皆空时结果为 `'* '`。
+ *   若希望避免，调用方可先 `createOperation(...).trim()`，或对本函数结果做 `trim()`。
+ * - `data` 为 `null` / `undefined` 时会在访问 `data.pattern` 处抛错，调用方需自行保证
+ *   `data` 存在；`data` 为其他非对象值（如数字、字符串）时不会抛错，但 `data.pattern`
+ *   与 `data.operation` 均视为 `undefined`，结果等价于 `createRule({})`。
+ * - `createOperation` 可能因协议 `value` 含空白而抛错，该异常不会在本函数内被捕获。
+ *
+ * @see createPattern
+ * @see createOperation
+ * @see 下方 JSON Schema 描述了 `data` 允许的结构（`pattern` / `operation` 均可缺省；
+ *   两者分别复用 `createPattern` / `createOperation` 的入参契约，数组项同时允许字符串与命名对象）：
+ * {
+ *   "$schema": "https://json-schema.org/draft/2020-12/schema",
+ *   "title": "CreateRuleInput",
+ *   "type": "object",
+ *   "properties": {
+ *     "pattern": {
+ *       "$ref": "#/$defs/patternList",
+ *       "description": "传给 createPattern 的 pattern 项。支持单个字符串、单个命名对象，或字符串/命名对象混排的数组。"
+ *     },
+ *     "operation": {
+ *       "$ref": "#/$defs/operationList",
+ *       "description": "传给 createOperation 的 operation 项。支持单个字符串、单个 {name, value} 对象，或由它们组成的数组。"
+ *     }
+ *   },
+ *   "additionalProperties": false,
+ *   "$defs": {
+ *     "noSpaceString": {
+ *       "type": "string",
+ *       "pattern": "^\\S+$",
+ *       "description": "不含空白字符的非空字符串。"
+ *     },
+ *     "patternNameEnum": {
+ *       "type": "string",
+ *       "enum": [
+ *         "", "url",
+ *         "m", "method",
+ *         "reqH", "reqHeader", "reqHeaders",
+ *         "b", "body", "reqBody",
+ *         "s", "statusCode", "status",
+ *         "resH", "resHeader", "resHeaders"
+ *       ],
+ *       "description": "pattern 项的字段名。缺省或空串时业务上按 url 处理。"
+ *     },
+ *     "patternItem": {
+ *       "type": "object",
+ *       "description": "单个命名 pattern 项。",
+ *       "properties": {
+ *         "name": {
+ *           "$ref": "#/$defs/patternNameEnum",
+ *           "default": "url",
+ *           "description": "可选。缺省或为空字符串时，业务上默认视为 url；JSON Schema 的 default 仅为注解，不会自动填充。"
+ *         },
+ *         "key": {
+ *           "$ref": "#/$defs/noSpaceString",
+ *           "description": "可选；用于 reqH / resH 等请求头、响应头类字段，必须是不含空白字符的非空字符串。"
+ *         },
+ *         "value": {
+ *           "description": "必填；为不含空白字符的非空字符串、布尔值或数字。",
+ *           "oneOf": [
+ *             { "$ref": "#/$defs/noSpaceString" },
+ *             { "type": "boolean" },
+ *             { "type": "number" }
+ *           ]
+ *         },
+ *         "exclude": {
+ *           "type": "boolean",
+ *           "description": "可选。为 true 时该项作为排除模式，仅对 url 分支生效，启用 excludeFilter 功能。"
+ *         }
+ *       },
+ *       "required": ["value"],
+ *       "additionalProperties": false
+ *     },
+ *     "patternList": {
+ *       "description": "createPattern 的入参：字符串、命名对象或二者混排的数组。",
+ *       "oneOf": [
+ *         { "$ref": "#/$defs/noSpaceString" },
+ *         { "$ref": "#/$defs/patternItem" },
+ *         {
+ *           "type": "array",
+ *           "items": {
+ *             "oneOf": [
+ *               { "$ref": "#/$defs/noSpaceString" },
+ *               { "$ref": "#/$defs/patternItem" }
+ *             ]
+ *           }
+ *         }
+ *       ]
+ *     },
+ *     "operationItem": {
+ *       "type": "object",
+ *       "description": "单个命名 operation 项。",
+ *       "properties": {
+ *         "name": {
+ *           "type": "string",
+ *           "pattern": "^\\S+$",
+ *           "description": "协议/操作名，不能包含空白字符。输出时末尾的 ':/' 或 '://' 会被去除。"
+ *         },
+ *         "value": {
+ *           "description": "可选；字符串或对象。含空白字符时仅 REMOTE_LOAD_PROTOS 中的协议或 ua 协议支持，其余会抛错。",
+ *           "oneOf": [
+ *             { "type": "string" },
+ *             { "type": "object" }
+ *           ]
+ *         }
+ *       },
+ *       "required": ["name"],
+ *       "additionalProperties": false
+ *     },
+ *     "operationList": {
+ *       "description": "createOperation 的入参：字符串、{name, value} 对象或由它们组成的数组。",
+ *       "oneOf": [
+ *         { "$ref": "#/$defs/noSpaceString" },
+ *         { "$ref": "#/$defs/operationItem" },
+ *         {
+ *           "type": "array",
+ *           "items": {
+ *             "oneOf": [
+ *               { "$ref": "#/$defs/noSpaceString" },
+ *               { "$ref": "#/$defs/operationItem" }
+ *             ]
+ *           }
+ *         }
+ *       ]
+ *     }
+ *   }
+ * }
+ */
+function createRule(data) {
+  return (createPattern(data.pattern) || '*') + ' ' + createOperation(data.operation);
+}
+
+exports.createPattern = createPattern;
+exports.createOperation = createOperation;
+exports.createRule = createRule;
+
+/**
+ * 把普通关键字转义为正则字符串。
+ *
+ * 特殊字符（`| / \ { } ( ) [ ] ^ $ + ? * .`）会被转义，最终形如 `/keyword/`；
+ * `ignore` 为 true 时追加 `i` 标志。
+ *
+ * @param {string} keyword - 原始关键字。
+ * @param {boolean} [ignore] - 是否忽略大小写。
+ * @returns {string} 形如 `/keyword/i` 的正则字符串。
+ * @throws {Error} 当 keyword 为空时抛出。
+ */
+function keywordToRegexString(keyword, ignore) {
+  if (!keyword) {
+    throw new Error('keyword is required');
+  }
+  keyword = keyword.replace(/[|/\\{}()[\]^$+?*.]/g, '\\$&');
+  return '/' + keyword + '/' + (ignore ? 'i' : '');
+}
+
 
 exports.utils = {
-  createPattern: common.createPattern,
+  keywordToRegexString: keywordToRegexString,
+  keywordToRegexpString: keywordToRegexString,
+  /**
+   * 为远程加载协议生成 key 与对应的内联 value。
+   *
+   * 处理流程：
+   *   1. 先用 {@link toString} 把 value 序列化为字符串（对象转带缩进的 JSON）；
+   *   2. 仅当 `name` 存在、`value` 非空且含空白字符、且 `name` 不在
+   *      {@link REMOTE_LOAD_PROTOS} 中也非 `'ua'` 时才抛错——因为这类“普通”协议值
+   *      不能含空格；而允许列表内的协议值会被 {@link getInlineValue} 包裹进代码块，可含空格；
+   *   3. 用 {@link getRandomKey} 生成 key，再通过 {@link getInlineValue} 生成内联代码块。
+   *
+   * @param {*} value - 需要内联的内容，任意可序列化值。
+   * @param {string} name - 远程加载协议名。
+   * @returns {[string, string]} 第一项为随机 key，第二项为包装后的内联 value。
+   * @throws {Error} 当 name 不在允许列表内、且 value 非空并含空白字符时抛出。
+   */
+  createKeyValue: function(value, name) {
+    value = toString(value);
+    if (name && value && !noSpace(value) && REMOTE_LOAD_PROTOS.indexOf(name) === -1 && name !== 'ua') {
+      throw new Error(name + ' values cannot contain spaces');
+    }
+    var key = getRandomKey(name);
+    return [key, getInlineValue(value, key)];
+  },
+  createPattern: createPattern,
+  createOperation: createOperation,
+  createRule: createRule,
   isUtf8: isUtf8,
   getText: getText,
   getUtf8Buf: getUtf8Buf,
