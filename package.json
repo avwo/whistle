@@ -92,7 +92,7 @@
     "codemirror": "^5.65.16",
     "coveralls": "^3.1.1",
     "css-loader": "0.16.0",
-    "eslint": "^2.8.0",
+    "eslint": "^10.16.0",
     "eslint-plugin-react": "^4.3.0",
     "file-loader": "0.8.4",
     "istanbul": "^0.4.5",
