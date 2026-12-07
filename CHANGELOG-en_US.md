@@ -1,5 +1,10 @@
 [中文](./CHANGELOG.md) · English
 
+## v2.10.16
+1. feat: Added the `createRule` method to `bin/api` for creating rules.
+2. refactor: Refined UI styles to enhance overall visual consistency.
+3. fix: https://github.com/avwo/whistle-client/issues/145
+
 ## v2.10.15
 1. feat: Support customizing the UI font size for a better reading experience
 2. feat: Improve the time display format to make time information more intuitive and easier to read
