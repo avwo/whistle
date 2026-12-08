@@ -4,6 +4,7 @@
 1. feat: Added the `createRule` method to `bin/api` for creating rules.
 2. refactor: Refined UI styles to enhance overall visual consistency.
 3. fix: https://github.com/avwo/whistle-client/issues/145
+4. fix: https://github.com/avwo/whistle/pull/1392
 
 ## v2.10.15
 1. feat: Support customizing the UI font size for a better reading experience

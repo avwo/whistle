@@ -6,6 +6,7 @@
 1. feat: `bin/api` 增加 `createRule` 方法，用于创建规则。
 2. refactor: 调整界面样式，提升整体视觉一致性。
 3. fix: https://github.com/avwo/whistle-client/issues/145
+4. fix: https://github.com/avwo/whistle/pull/1392
 
 ## v2.10.15
 1. feat: 支持自定义界面字体大小，提升阅读体验

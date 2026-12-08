@@ -16,6 +16,7 @@ var getHttpMeta = common.getHttpMeta;
 var isString = common.isString;
 var toString = common.toString;
 var noSpace = common.noSpace;
+var TABS = ['network', 'rules', 'values', 'plugins'];
 var policyFile = path.join(common.getHomedir(), '.whistle_api_policy');
 /**
  * 版本来源策略的合法取值列表。
@@ -144,15 +145,19 @@ function createFile(data) {
  *
  * 不传参时，返回默认的 Whistle 抓包界面 URL。
  *
- * @param source 可选。抓包数据、本地文件目录、临时文件目录或远程 URL；
+ * @param sessions 可选。抓包数据、本地文件目录、临时文件目录或远程 URL、或 `network`、`rules`、`values`、`plugins` 打开对应的页面；
  *               不传时返回默认的 Whistle 抓包界面 URL
  * @returns 访问 Whistle 抓包界面的 URL
  */
 exports.createUrl = async function(sessions) {
   var options = await getOptions();
-  var url = 'http://' + (options.host || '127.0.0.1') + ':' + (options.port || 8899) + '/';
+  var url = options.isClient ? 'whistle://client'
+    : 'http://' + (options.host || '127.0.0.1') + ':' + (options.port || 8899) + '/';
   if (!sessions) {
     return url;
+  }
+  if (TABS.includes(sessions)) {
+    return url + (options.isClient ? '?page=' : '#') + sessions;
   }
   var tempFile = common.getTempFile(sessions);
   if (!tempFile) {
@@ -162,7 +167,7 @@ exports.createUrl = async function(sessions) {
       tempFile = (await createFile(sessions)).substring(5);
     }
   }
-  return url + '#network?dataUrl=' + encodeURIComponent(tempFile);
+  return url + '?dataUrl=' + encodeURIComponent(tempFile);
 };
 
 exports.getRootCA = async function() {
@@ -632,7 +637,7 @@ var REMOTE_LOAD_PROTOS = ['reqHeaders', 'reqCors', 'reqCookies', 'pathReplace', 
   'cssPrepend', 'frameScript', 'reqScript', 'resScript', 'log', 'file', 'tpl', 'xfile', 'xtpl', 'rawfile',
   'xrawfile'];
 // 匹配位置字段列表
-var PATTERN_FIELDS = ['url', 'm', 'method', 'reqH', 'reqHeader', 'reqHeaders',
+var PATTERN_FIELDS = ['url', 'keyword', 'm', 'method', 'reqH', 'reqHeader', 'reqHeaders',
   'b', 'body', 'reqBody', 's', 'statusCode', 'status', 'resH', 'resHeader', 'resHeaders'];
 // 随机 key 的递增索引，超过上限后回绕，避免长度无限增长
 var randomIndex = 0;
@@ -957,8 +962,14 @@ function createPattern(list) {
     }
     item.value = value;
     switch(name) {
+    case 'keyword':
     case 'url':
-      item = formatUrlPattern(item);
+      if (name === 'keyword') {
+        value = keywordToRegexString(value, true);
+        item.value = value;
+      } else {
+        item = formatUrlPattern(item);
+      }
       if (urlPattern || item.exclude) {
         add(item);
       } else if (isFilter(value)) {
@@ -1110,24 +1121,21 @@ function createOperation(list) {
   return list.filter(noSpace).join(' ') + (values.length ? '\n\n' + values.join('\n\n') : '');
 }
 
-
 /**
  * Create a rule string by combining a pattern string and an operation string.
  *
- * 依次调用 `createPattern(data.pattern)` 与 `createOperation(data.operation)`，
+ * 依次调用 `createPattern(pattern)` 与 `createOperation(operation)`，
  * 用单个空格 `' '` 将两者拼接为一个规则字符串。
  *
  * 拼接规则：
- *   - pattern 侧：`createPattern(data.pattern)` 返回 falsy（空串 `''`、`undefined` 等）时，
+ *   - pattern 侧：`createPattern(pattern)` 返回 falsy（空串 `''`、`undefined` 等）时，
  *     回退为 `'*'`；否则使用其返回值。因此正常情况下不会出现前导空格。
- *   - operation 侧：直接使用 `createOperation(data.operation)` 的返回值，**不做空值回退**。
+ *   - operation 侧：直接使用 `createOperation(operation)` 的返回值，**不做空值回退**。
  *     若其返回 `''`，结果会带尾随空格；若两者皆空，结果为 `'* '`。
  *   - 因此返回值形态为 `"<pattern> <operation>"`：pattern 缺省为 `'*'`，
  *     operation 缺省为 `''`（此时产生尾随空格）。
  *
- * @param {Object} data - 规则数据对象，必须存在；为 `null` / `undefined` 时会在访问
- *   `data.pattern` 处抛出 `TypeError`。
- * @param {Array|Object|string} [data.pattern] - 传给 `createPattern` 的 pattern 项，
+ * @param {Array|Object|string} [pattern] - 传给 `createPattern` 的 pattern 项，可省略。
  *   形态见 `createPattern` 的说明，支持以下三种：
  *     · `string` —— 不含空白字符的字符串项；
  *     · `{ name?, key?, value, exclude? }` —— 单个命名项：
@@ -1135,56 +1143,55 @@ function createOperation(list) {
  *        `value` 必填，为不含空白字符的非空字符串、布尔值或数字；
  *        `exclude` 仅对 `url` 分支生效，为 true 时该项作为排除模式；
  *     · `Array<string | 上述对象>` —— 由字符串项与命名项混排组成的数组。
- *   缺省或为空时，pattern 部分回退为 `'*'`。
- * @param {Array|Object|string} [data.operation] - 传给 `createOperation` 的 operation 项，
+ *   省略、`null` / `undefined` 或为空时，pattern 部分回退为 `'*'`。
+ * @param {Array|Object|string} [operation] - 传给 `createOperation` 的 operation 项，可省略。
  *   形态见 `createOperation` 的说明，支持以下三种：
  *     · `string` —— 单个字符串操作项；
  *     · `{ name, value? }` —— 单个命名操作项，`name` 不能含空白字符，
  *       输出时末尾的 `:/` 或 `://` 会被去除；`value` 可为字符串或对象；
  *     · `Array<string | { name, value? }>` —— 由字符串项与命名项组成的数组。
- *   缺省或为空时，operation 部分为空，结果会带尾随空格。
+ *   省略或为空时，operation 部分为空，结果会带尾随空格。
  * @returns {string} 形如 `"<pattern> <operation>"` 的规则字符串：
  *   - pattern 与 operation 均有效：`"<pattern> <operation>"`；
  *   - pattern 为空、operation 有效：`"* <operation>"`；
  *   - pattern 有效、operation 为空：`"<pattern> "`（尾随空格）；
  *   - 两者皆空：`"* "`。
- * @throws {TypeError} 当 `data` 为 `null` / `undefined` 时，访问 `data.pattern` 会抛出。
  * @throws {Error} 当 `createOperation` 遇到非远程协议（且非 `ua`）的 `value` 含空白字符时抛出，
  *   消息形如 `name1, name2 protocol opValue cannot contain spaces`；该异常会从本函数透传，
  *   `createRule` 不捕获。
  *
  * @example
  * // pattern 与 operation 均有效
- * createRule({
- *   pattern: { name: 'url', value: 'a.com' },
- *   operation: { name: 'reqHeaders', value: 'x=1' }
- * });
+ * createRule(
+ *   { name: 'url', value: 'a.com' },
+ *   { name: 'reqHeaders', value: 'x=1' }
+ * );
  * // => 'a.com reqHeaders://x=1'
  *
  * @example
  * // pattern 为空，回退为 '*'
- * createRule({ pattern: '', operation: { name: 'reqHeaders', value: 'x=1' } });
+ * createRule('', { name: 'reqHeaders', value: 'x=1' });
  * // => '* reqHeaders://x=1'
  *
  * @example
- * // operation 为空，结果带尾随空格
- * createRule({ pattern: { name: 'url', value: 'a.com' } });
+ * // operation 省略，结果带尾随空格
+ * createRule({ name: 'url', value: 'a.com' });
  * // => 'a.com '
  *
  * @example
- * // 两者皆空
- * createRule({});
+ * // 两者皆省略
+ * createRule();
  * // => '* '
  *
  * @example
  * // pattern 为数组，含排除项与命名项
- * createRule({
- *   pattern: [
+ * createRule(
+ *   [
  *     { name: 'url', value: 'a.com', exclude: true },
  *     { name: 'm', value: 'GET' }
  *   ],
- *   operation: 'foo'
- * });
+ *   'foo'
+ * );
  * // => '* excludeFilter:///a\.com/i includeFilter://m:GET foo'
  *
  * @remarks
@@ -1194,30 +1201,28 @@ function createOperation(list) {
  * - operation 侧：本函数**不对 `createOperation` 做空值处理**。若其返回空字符串，
  *   结果会出现尾随空格（如 `'<pattern> '`）；两者皆空时结果为 `'* '`。
  *   若希望避免，调用方可先 `createOperation(...).trim()`，或对本函数结果做 `trim()`。
- * - `data` 为 `null` / `undefined` 时会在访问 `data.pattern` 处抛错，调用方需自行保证
- *   `data` 存在；`data` 为其他非对象值（如数字、字符串）时不会抛错，但 `data.pattern`
- *   与 `data.operation` 均视为 `undefined`，结果等价于 `createRule({})`。
+ * - `pattern` / `operation` 均为可选位置参数：省略、传 `null` / `undefined` 时分别等价于
+ *   `createPattern(undefined)` / `createOperation(undefined)`，即 pattern 回退为 `'*'`、
+ *   operation 视为空串。任一参数传入非对象、非字符串值（如数字、布尔）时不会抛错，
+ *   分别交由 `createPattern` / `createOperation` 的容错逻辑处理。
  * - `createOperation` 可能因协议 `value` 含空白而抛错，该异常不会在本函数内被捕获。
  *
  * @see createPattern
  * @see createOperation
- * @see 下方 JSON Schema 描述了 `data` 允许的结构（`pattern` / `operation` 均可缺省；
- *   两者分别复用 `createPattern` / `createOperation` 的入参契约，数组项同时允许字符串与命名对象）：
+ * @see 下方 JSON Schema 描述了 `createRule(pattern, operation)` 两个位置参数的形态
+ *   （两项均可缺省；分别复用 `createPattern` / `createOperation` 的入参契约，数组项同时允许字符串与命名对象）：
  * {
  *   "$schema": "https://json-schema.org/draft/2020-12/schema",
- *   "title": "CreateRuleInput",
- *   "type": "object",
- *   "properties": {
- *     "pattern": {
- *       "$ref": "#/$defs/patternList",
- *       "description": "传给 createPattern 的 pattern 项。支持单个字符串、单个命名对象，或字符串/命名对象混排的数组。"
- *     },
- *     "operation": {
- *       "$ref": "#/$defs/operationList",
- *       "description": "传给 createOperation 的 operation 项。支持单个字符串、单个 {name, value} 对象，或由它们组成的数组。"
- *     }
- *   },
- *   "additionalProperties": false,
+ *   "title": "CreateRuleArgs",
+ *   "description": "createRule 的两个位置参数：第 0 项为 pattern，第 1 项为 operation，均可缺省。",
+ *   "type": "array",
+ *   "prefixItems": [
+ *     { "$ref": "#/$defs/patternList" },
+ *     { "$ref": "#/$defs/operationList" }
+ *   ],
+ *   "items": false,
+ *   "minItems": 0,
+ *   "maxItems": 2,
  *   "$defs": {
  *     "noSpaceString": {
  *       "type": "string",
@@ -1320,8 +1325,8 @@ function createOperation(list) {
  *   }
  * }
  */
-function createRule(data) {
-  return (createPattern(data.pattern) || '*') + ' ' + createOperation(data.operation);
+function createRule(pattern, operation) {
+  return (createPattern(pattern) || '*') + ' ' + createOperation(operation);
 }
 
 exports.createPattern = createPattern;
