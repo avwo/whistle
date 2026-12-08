@@ -45,6 +45,53 @@ const loadApi = async () => {
 };
 
 /**
+ * 设置版本来源策略。
+ *
+ * 若传入的值不在 POLICY 中，则回退为默认策略 POLICY[0]（'cliClient'）。
+ *
+ * @param {string} p - The policy to set.
+ *   支持的策略值包括 'cliClient'、'cli'、'clientCli'、'client'：
+ *   - 'cliClient'：命令行版本优先，客户端版本兜底
+ *   - 'cli'      ：只使用命令行版本
+ *   - 'clientCli'：客户端版本优先，命令行版本兜底
+ *   - 'client'   ：只使用客户端版本
+ * @returns {void}
+ */
+const setPolicy = async (p) => {
+  const api = await loadApi();
+  return await api.setPolicy(p);
+};
+
+/**
+ * 获取当前生效的版本来源策略。
+ *
+ * @returns {string} 当前策略值，取值见 POLICY。
+ */
+const getPolicy = async () => {
+  return policy;
+};
+
+/**
+ * 生成访问 Whistle 抓包界面的 URL，用 Chrome 或系统自带浏览器打开即可查看抓包数据
+ *
+ * 入参可选，支持传入以下来源：
+ * - 抓包数据
+ * - 本地文件目录
+ * - 临时文件目录
+ * - 远程 URL
+ *
+ * 不传参时，返回默认的 Whistle 抓包界面 URL。
+ *
+ * @param sessions 可选。抓包数据、本地文件目录、临时文件目录或远程 URL、或 `network`、`rules`、`values`、`plugins` 打开对应的页面；
+ *               不传时返回默认的 Whistle 抓包界面 URL
+ * @returns 访问 Whistle 抓包界面的 URL
+ */
+const createUrl = async (sessions) => {
+  const api = await loadApi();
+  return await api.createUrl(sessions);
+};
+
+/**
  * @abstract 判断当前 Whistle 是否启用了 HTTPS 代理
  * @function isEnabledHTTPS
  * @description
@@ -1161,6 +1208,14 @@ const getFrames = async (options) => {
     count = count - len;
   }
   return result;
+};
+
+/**
+ * @param {string} reqId - 会话 ID，对应抓包记录的 `id` 字段，用于关联帧所属的连接
+ */
+const abortRequest = async (reqId) => {
+  const api = await loadApi();
+  await api.network.abort(reqId);
 };
 
 ```
