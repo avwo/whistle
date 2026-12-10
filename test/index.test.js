@@ -1,5 +1,6 @@
 var http = require('http');
 var https = require('https');
+var http2 = require('http2');
 var parseUrl = require('url').parse;
 var net = require('net');
 var path = require('path');
@@ -20,7 +21,7 @@ var options = {
   key: fs.readFileSync(path.join(__dirname, 'assets/certs/root.key')),
   cert: fs.readFileSync(path.join(__dirname, 'assets/certs/_root.crt'))
 };
-var count = 6;
+var count = 8;
 
 var WebSocketServer = require('ws').Server;
 var wss = new WebSocketServer({ port: config.wsPort });
@@ -54,6 +55,10 @@ wss.on('connection', function connection(ws) {
 
 var repeatBodies = [];
 var repeatResponses = [];
+function sendRawHeaders(req, res) {
+  res.end(JSON.stringify(req.rawHeaders));
+}
+
 http.createServer(function(req, res) {
   req.on('error', util.noop);
   res.on('error', util.noop);
@@ -66,7 +71,7 @@ http.createServer(function(req, res) {
   req.on('end', function() {
     body += decoder.end();
     if (req.url.indexOf('/request-header-lines/') === 0) {
-      return res.end(JSON.stringify(req.rawHeaders));
+      return sendRawHeaders(req, res);
     }
     if (req.url === '/composer-repeat') {
       // Hold the replies until every repetition has arrived, then send each
@@ -95,7 +100,7 @@ http.createServer(function(req, res) {
 
 https.createServer(options, function(req, res) {
   if (req.url.indexOf('/request-header-lines/') === 0) {
-    return res.end(JSON.stringify(req.rawHeaders));
+    return sendRawHeaders(req, res);
   }
   if (req.url.indexOf('test-remote.rules') !== -1) {
     return res.end('str2.w2.org/index.html file://`(${search.replace(a,b)})`\nstr2.w2.org/index2.html file://`(${query.replace(/a/g,b)})`');
@@ -105,6 +110,8 @@ https.createServer(options, function(req, res) {
     body: 'test'
   }));
 }).listen(config.httpsPort, startTest);
+http2.createSecureServer(options, sendRawHeaders).listen(config.h2Port, startTest);
+http2.createServer(sendRawHeaders).listen(config.h2cPort, startTest);
 values['options.html'] = {
   method: 'options'
 };
