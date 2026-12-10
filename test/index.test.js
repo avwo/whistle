@@ -65,6 +65,9 @@ http.createServer(function(req, res) {
   });
   req.on('end', function() {
     body += decoder.end();
+    if (req.url.indexOf('/request-header-lines/') === 0) {
+      return res.end(JSON.stringify(req.rawHeaders));
+    }
     if (req.url === '/composer-repeat') {
       // Hold the replies until every repetition has arrived, then send each
       // one the full list of bodies that were received.
@@ -91,6 +94,9 @@ http.createServer(function(req, res) {
 }).listen(config.serverPort, startTest);
 
 https.createServer(options, function(req, res) {
+  if (req.url.indexOf('/request-header-lines/') === 0) {
+    return res.end(JSON.stringify(req.rawHeaders));
+  }
   if (req.url.indexOf('test-remote.rules') !== -1) {
     return res.end('str2.w2.org/index.html file://`(${search.replace(a,b)})`\nstr2.w2.org/index2.html file://`(${query.replace(/a/g,b)})`');
   }

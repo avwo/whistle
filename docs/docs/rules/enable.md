@@ -61,6 +61,7 @@ pattern enable://action1 enable://action2 ... [filters...]
 - `keepCache`：通过 `htmlXxx`/`jsXxx`/`cssXxx` 注入内容时会自动删除响应头的缓存字段，如果想保留原有的缓存头可以用 `enable://keepCache`
 - `keepAllCache`：通过 `htmlXxx`/`jsXxx`/`cssXxx`/`weinre`/`log` 注入内容时会自动删除响应头的缓存字段，如果想保留原有的缓存头可以用 `enable://keepAllCache`
 - `keepClientId`：保留请求原有的 `x-whistle-client-id` 请求头（默认会删除请求带过来的  `x-whistle-client-id`）
+- `preserveReqHeaderLines`：客户端和上游均使用 HTTP/1.x 时，将未经修改的重复请求头值按原顺序分行转发。请求头改写和删除规则优先，连接和消息分帧相关请求头沿用原有处理方式。
 - `safeHtml`：是一种安全防护机制，当使用 `htmlXxx`/`jsXxx`/`cssXxx` 向 HTML 页面注入内容时，会先检查响应内容的第一个非空白字符是否为 `{` 和 `[`（JSON 对象开头字符），如果不是才会执行注入操作。这可以有效防止对非标准 HTML 响应（如 JSON 接口）的误注入
 - `strictHtml`：是一种安全防护机制，当使用 `htmlXxx`/`jsXxx`/`cssXxx` 向 HTML 页面注入内容时，会先检查响应内容的第一个非空白字符是否为 `<`，如果不是才会执行注入操作。这可以有效防止对非标准 HTML 响应（如 JSON 接口）的误注入
 - `multiClient`：Whistle 作为公共代理且启用 `enable://clientId` 时会为所有请求添加一个固定的 `x-whistle-client-id` 请求头，这导致上游服务无法区分不同客户端。启用 `enable://multiClient` 后，将为每个客户端连接生成并维持一个唯一且不变的标识符，确保上游服务能准确识别请求来源
