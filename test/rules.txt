@@ -15,6 +15,16 @@ ws://status.whistlejs.com status://101
 tunnel://127.0.0.1:18080 filter://https xproxy://127.0.0.1:19999
 http://127.0.0.1:6666/abc.htm 127.0.0.1:18080
 test.internal.path.com proxy://127.0.0.1:18080
+http://127.0.0.1:18080/request-header-lines/replace reqHeaders://{request-header-lines-override.json}
+http://127.0.0.1:18080/request-header-lines/delete delete://req.headers.x-test-app-id
+header-lines.w2.org 127.0.0.1:5566 enable://capture
+h2-header-lines.w2.org 127.0.0.1:5567 enable://capture|h2
+h2c-header-lines.w2.org 127.0.0.1:5568 enable://capture
+h2-header-lines.w2.org/request-header-lines/replace reqHeaders://{request-header-lines-override.json}
+h2-header-lines.w2.org/request-header-lines/delete delete://req.headers.x-test-app-id
+``` request-header-lines-override.json
+{"x-test-app-id":"demo, demo"}
+```
 
 %pipe-ws=test1
 %pipe-ws=test2
