@@ -24,6 +24,7 @@ pattern enable://action1 enable://action2 ... [filters...]
 - `auto2http`: Enable automatic fallback to HTTP requests when HTTPS requests encounter TLS errors. By default, this is automatically enabled if the serverIP is a local IP
 - `bigData`: Increase the data display limit for captured packets (2M → 16M)
 - `emudhra`: signs generated TLS certificates with the publicly disclosed eMudhra intermediate key and sends its certificate chain
+- `boringssl`: signs generated TLS certificates for the Apple `libboringssl` certificate-chain parsing flaw (an unparseable leaf certificate is skipped and the next valid certificate is accepted), for iOS <= 27.3.1 and the corresponding macOS versions
 - `br`: Enable BR compression for response content
 - `gzip`: Enable GZIP compression for response content
 - `deflate`: Enable Deflate compression for response content
