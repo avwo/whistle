@@ -3,6 +3,7 @@ var path = require('path');
 var parseUrl = require('../../lib/util/parse-url');
 var zlib = require('../../lib/util/zlib');
 var ReplaceStringTransform = require('../../lib/util/replace-string-transform');
+var util = require('../../lib/util');
 
 var delims = ['<', '>', '"', '`', ' '];
 var unwise = ['{', '}', '|', '\\', '^', '`'].concat(delims);
@@ -23,6 +24,12 @@ function replaceChunks(str, value, chunks, expected) {
     transform.write(chunk);
   });
   transform.end();
+}
+
+function getResCookies(cookies) {
+  var data = {};
+  util.setResCookies(data, cookies, {});
+  return data.headers['set-cookie'];
 }
 
 
@@ -52,5 +59,12 @@ module.exports = function() {
   replaceChunks('aa', 'X', ['aaa', 'a'], 'XX');
   replaceChunks('--', '+', ['x---', '-y'], 'x++y');
   replaceChunks('\n\n', '<br>', ['a\n\n\n', '\nb'], 'a<br><br>b');
+  var cookie = getResCookies({ a: { value: '', maxAge: 0 } })[0];
+  cookie.should.containEql('Max-Age=0');
+  cookie.should.containEql('Expires=');
+  getResCookies({ a: { value: 'x', MaxAge: 0 } })[0].should.containEql('Max-Age=0');
+  getResCookies({ a: { value: 'x', maxAge: 60 } })[0].should.containEql('Max-Age=60');
+  getResCookies({ a: { value: 0 } })[0].should.be.equal('a=0');
+  getResCookies({ a: { value: 'x' } })[0].should.be.equal('a=x');
 };
 
