@@ -112,7 +112,8 @@ var contextMenuList = [
       { name: 'Request' },
       { name: 'Response' },
       { name: 'Debug' },
-      { name: 'Emudhra' }
+      { name: 'Emudhra' },
+      { name: 'iOS/MacOS (BoringSSL)' }
     ]
   },
   {
@@ -1075,6 +1076,9 @@ var ReqData = React.createClass({
       break;
     case 'Emudhra':
       trigger('showRulesDialog', { rules: '* enable://emudhra includeFilter://clientIp:' + item.req.ip });
+      break;
+    case 'iOS/MacOS (BoringSSL)':
+      trigger('showRulesDialog', { rules: '* enable://boringssl includeFilter://clientIp:' + item.req.ip });
       break;
     }
   },
