@@ -77,9 +77,8 @@ function getOptions() {
   return new Promise((resolve, reject) => {
     var index = POLICY.indexOf(policy);
     var isClient = index > 1;
-    var setClient = function(conf) {
-      conf.options.isClient = true;
-      return conf.options;
+    var setClient = function(conf, client) {
+      return extend({}, conf.options, { isClient: client });
     };
     getConfig(isClient, function(e, conf) {
       if (e) {
@@ -90,10 +89,10 @@ function getOptions() {
           if (err) {
             return reject(err);
           }
-          resolve(setClient(config));
+          resolve(setClient(config, !isClient));
         });
       }
-      return resolve(setClient(conf));
+      return resolve(setClient(conf, isClient));
     });
   });
 }
