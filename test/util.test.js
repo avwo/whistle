@@ -1,4 +1,5 @@
 var http = require('http');
+var http2 = require('http2');
 var fs = require('fs');
 var path = require('path');
 var tls = require('tls');
@@ -164,7 +165,7 @@ function getTextBySize(size) {
 
 exports.getTextBySize = getTextBySize;
 
-function connect(host, port, callback) {
+function connect(host, port, callback, capture) {
   var done;
   var execCallback = function(err, socket) {
     if (done) {
@@ -181,17 +182,61 @@ function connect(host, port, callback) {
     headers: {
       'user-agent': 'test/whistle',
       'proxy-connection': 'keep-alive',
-      'x-whistle-policy': 'tunnel',
+      'x-whistle-policy': capture ? 'capture' : 'tunnel',
       'x-forwarded-for': '3.3.3.3',
       host: host + (port ? ':' + port : '')
     }
   });
   req.on('error', execCallback);
   req.on('connect', function (res, socket, head) {
+    if (res.statusCode !== 200) {
+      socket.destroy();
+      return execCallback(new Error('CONNECT returned ' + res.statusCode));
+    }
     execCallback(null, socket);
   });
   req.end();
 }
+
+exports.requestH2 = function (url, headers, callback) {
+  ++count;
+  var options = parseUrl(url);
+  var secure = options.protocol === 'https:';
+  connect(options.hostname, options.port || (secure ? 443 : 80), function(err, socket) {
+    if (err) {
+      throw err;
+    }
+    var client = http2.connect(options.protocol + '//' + options.host, {
+      createConnection: function () {
+        return secure ? tls.connect({
+          socket: socket,
+          servername: options.hostname,
+          rejectUnauthorized: false,
+          ALPNProtocols: ['h2']
+        }) : socket;
+      }
+    });
+    headers[':path'] = options.path;
+    var req = client.request(headers);
+    var body = '';
+    req.once('response', function (headers) {
+      headers[':status'].should.equal(200);
+      if (secure) {
+        client.alpnProtocol.should.equal('h2');
+      }
+    });
+    req.setEncoding('utf8');
+    req.on('data', function (chunk) {
+      body += chunk;
+    });
+    req.on('end', function () {
+      client.close();
+      callback(JSON.parse(body));
+      exit();
+    });
+    req.end();
+  }, true);
+};
 
 function proxy(url, callback) {
   ++count;
