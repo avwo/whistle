@@ -8,24 +8,33 @@
     "eslint:recommended",
     "plugin:react/recommended"
   ],
-  "parser": "babel-eslint",
   "parserOptions": {
-    "ecmaFeatures": {
-      "experimentalObjectRestSpread": true,
-      "jsx": true
-    }
+    "ecmaVersion": 2020,
+    "ecmaFeatures": { "jsx": true }
   },
   "plugins": [
     "react"
   ],
+  "settings": {
+    "react": {
+      "version": "detect"
+    }
+  },
   "rules": {
-    "indent": [
+    "indent-legacy": [
       "error",
       2
     ],
     "react/display-name": 0,
     "react/prop-types": 0,
     "react/no-direct-mutation-state": 0,
+    "react/no-deprecated": 0,
+    "react/no-find-dom-node": 0,
+    "react/no-string-refs": 0,
+    "react/jsx-key": 0,
+    "react/jsx-no-target-blank": 0,
+    "react/no-unescaped-entities": 0,
+    "no-useless-escape": 0,
     "linebreak-style": [
       "error",
       "unix"

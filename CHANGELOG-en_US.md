@@ -1,5 +1,19 @@
 [中文](./CHANGELOG.md) · English
 
+## v2.11.0
+1. feat: Added `enable://boringssl`, which signs dynamic TLS certificate chains by exploiting the certificate-chain parsing flaw in Apple's `libboringssl`, for iOS <= 27.3.1 and the corresponding macOS versions
+2. feat: Replaced `sockx` with a built-in native SOCKS v5 server (RFC 1928/1929), fixing FD leaks on rejection paths and ineffective idle-connection timeouts for `--socksPort` https://github.com/avwo/whistle/issues/1395
+3. feat: Added `keepSameHeaders` to preserve duplicate request headers across HTTP/1.1 and HTTP/2
+4. feat: The WebUI confirm dialog now queues concurrent confirmations to prevent callbacks from being overwritten
+5. fix: Rules/Values/Properties config files are now written with per-path locking and queuing to prevent corruption caused by concurrent writes
+6. fix: Improved proxy connection cleanup: connections are destroyed immediately on errors, and the fallback timeout is reduced from 6 minutes to 15 seconds to reduce connection leaks
+7. perf: Reduced Network search lag: decode request content on demand, cache lowercased text, and automatically skip binary and oversized response bodies
+8. perf: Improved log reporting of the `log://` injected script: batch merging, re-entry protection, pausing while the page is hidden, and timeout abort https://github.com/avwo/whistle/issues/1259
+9. refactor: Replaced `react-json-tree` with an in-house JSON Tree component and removed the `react-base16-styling` dependency
+10. refactor: Removed unused UI components and code, and slimmed down the WebUI and service backend
+11. refactor: Upgraded ESLint to 8.x and `node-forge` to 1.7.0
+12. refactor: Added test cases for response headers, storage, and units
+
 ## v2.10.16
 1. feat: Added the `createRule` method to `bin/api` for creating rules.
 2. refactor: Refined UI styles to enhance overall visual consistency.

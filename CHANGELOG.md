@@ -2,6 +2,20 @@
 
 中文 · [English](./CHANGELOG-en_US.md)
 
+## v2.11.0
+1. feat: 新增 `enable://boringssl`，利用 Apple `libboringssl` 证书链解析漏洞签发动态 TLS 证书链，适用于 iOS <= 27.3.1 及对应版本的 macOS
+2. feat: 内置 RFC 1928/1929 原生 SOCKS v5 服务端替换 `sockx`，修复 `--socksPort` 在拒绝路径上的 FD 泄漏及空闲连接超时失效问题 https://github.com/avwo/whistle/issues/1395
+3. feat: 新增 `keepSameHeaders`，跨 HTTP/1.1 与 HTTP/2 保留重复请求头
+4. feat: 界面 confirm 弹窗支持并发排队，避免连续确认时回调被覆盖
+5. fix: Rules/Values/Properties 配置文件写入改为按路径加锁并排队，避免并发写入导致配置损坏
+6. fix: 优化代理连接清理逻辑，出错时立即销毁连接，兜底超时由 6 分钟缩短为 15 秒，减少连接泄漏
+7. perf: 优化 Network 搜索卡顿：按需解码请求内容、缓存小写文本，搜索时自动跳过二进制及超大响应体
+8. perf: 优化 `log://` 注入脚本的日志上报：批量合并、防重入、页面隐藏时暂停、超时中断 https://github.com/avwo/whistle/issues/1259
+9. refactor: 自研 JSON Tree 组件替换 `react-json-tree`，移除 `react-base16-styling` 依赖
+10. refactor: 移除未使用的界面组件与代码，精简 WebUI 与 service 后端
+11. refactor: ESLint 升级至 8.x，`node-forge` 升级至 1.7.0
+12. refactor: 新增 response-headers、storage 及 units 测试用例
+
 ## v2.10.16
 1. feat: `bin/api` 增加 `createRule` 方法，用于创建规则。
 2. refactor: 调整界面样式，提升整体视觉一致性。
