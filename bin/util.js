@@ -13,6 +13,8 @@ var createHmac = require('crypto').createHmac;
 var joinIpPort = common.joinIpPort;
 var DEFAULT_OPTIONS = { host: '127.0.0.1', port: 8899 };
 
+process.emitWarning = function() {};
+
 exports.joinIpPort = joinIpPort;
 exports.DEFAULT_OPTIONS = DEFAULT_OPTIONS;
 /*eslint no-console: "off"*/

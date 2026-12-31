@@ -1,4 +1,3 @@
-
 var http = require('http');
 var extend = require('extend');
 var fs = require('fs');
@@ -16,8 +15,11 @@ var getHttpMeta = common.getHttpMeta;
 var isString = common.isString;
 var toString = common.toString;
 var noSpace = common.noSpace;
+var getSavedFilename = common.getSavedFilename;
+var getSavedFileItem = common.getSavedFileItem;
 var TABS = ['network', 'rules', 'values', 'plugins'];
 var policyFile = path.join(common.getHomedir(), '.whistle_api_policy');
+var CLIENT_SETTINGS_FILE = path.join(common.getHomedir(), '.whistle_client_settings');
 /**
  * 版本来源策略的合法取值列表。
  *
@@ -148,9 +150,10 @@ function createFile(data) {
  *
  * @param sessions 可选。抓包数据、本地文件目录、临时文件目录或远程 URL、或 `network`、`rules`、`values`、`plugins` 打开对应的页面；
  *               不传时返回默认的 Whistle 抓包界面 URL
+ * @param isSettings 可选。传入数据时，设为 true 可将数据作为界面设置导入
  * @returns 访问 Whistle 抓包界面的 URL
  */
-exports.createUrl = async function(sessions) {
+exports.createUrl = async function(sessions, isSettings) {
   var options = await getOptions();
   var url = options.isClient ? 'whistle://client'
     : 'http://' + (options.host || '127.0.0.1') + ':' + (options.port || 8899) + '/';
@@ -167,6 +170,9 @@ exports.createUrl = async function(sessions) {
     } else {
       tempFile = (await createFile(sessions)).substring(5);
     }
+  }
+  if (isSettings) {
+    tempFile = 'settings:' + tempFile;
   }
   return url + '?dataUrl=' + encodeURIComponent(tempFile);
 };
@@ -185,6 +191,17 @@ exports.setEnableHTTPS = exports.setEnableHttps = async function (enabled) {
   await request({ url: 'intercept-https-connects', data: 'interceptHttpsConnects=' + (enabled ? 1 : 0) });
 };
 
+exports.getClientSettings = function() {
+  return new Promise(function(resolve, reject) {
+    common.readJson(CLIENT_SETTINGS_FILE, function(err, data) {
+      if (err) {
+        reject(err);
+      } else {
+        resolve(data);
+      }
+    });
+  });
+};
 
 exports.createFile = createFile;
 
@@ -305,14 +322,18 @@ exports.network = {
       return data.filename;
     });
   },
-  getSavedSessions: function(filename) {
-    filename = common.getSavedFileItem(filename);
-    if (!filename) {
+  getSavedList: async function() {
+    const result = await request({ url: 'saved/list' });
+    return result.list;
+  },
+  getSavedSessions: function(item) {
+    item = typeof item === 'string' ? getSavedFileItem(item) : item;
+    if (!item) {
       throw new Error('Invalid filename');
     }
     return request({
-      url: 'saved/sessions?filename=' + encodeURIComponent(filename.filename) +
-        '&count=' + filename.count + '&time=' + filename.time,
+      url: 'saved/sessions?filename=' + encodeURIComponent(item.filename) +
+        '&count=' + item.count + '&time=' + item.time,
       type: 'raw'
     }).then(function(buf) {
       return new Promise(function(resolve, reject) {
@@ -1380,6 +1401,8 @@ exports.utils = {
     var key = getRandomKey(name);
     return [key, getInlineValue(value, key)];
   },
+  getSavedFilename: getSavedFilename,
+  getSavedFileItem: getSavedFileItem,
   createPattern: createPattern,
   createOperation: createOperation,
   createRule: createRule,

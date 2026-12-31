@@ -19,6 +19,9 @@ function handleRules(options, filepath, callback) {
     return callback(filepath);
   }
   importModule(filepath, function(getRules) {
+    if (getRules instanceof Error) {
+      return callback(getRules);
+    }
     if (typeof getRules !== 'function') {
       return callback(getRules);
     }
@@ -276,6 +279,9 @@ module.exports = function(filepath, storage, force, isClient) {
     };
     filepath = config.result || path.resolve(config.filepath || '.whistle.js');
     handleRules(options, filepath, function(result) {
+      if (result instanceof Error) {
+        return handleError(result.message);
+      }
       if (!result) {
         return handleError('The name and rules are required');
       }

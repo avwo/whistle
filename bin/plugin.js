@@ -3,6 +3,7 @@ var fs = require('fs');
 var path = require('path');
 var fse = require('fs-extra2');
 var getHash = require('./util').getHash;
+var error = require('./util').error;
 var common = require('../lib/util/common');
 
 var getWhistlePath = common.getWhistlePath;
@@ -143,8 +144,18 @@ function install(cmd, name, argv, ver, pluginsCache, callback, handleError) {
     stdio: 'inherit',
     cwd: installPath
   }));
+  child.once('error', function(err) {
+    if (done) {
+      return;
+    }
+    done = true;
+    removeTempFiles(argv);
+    removeDirSync(installPath);
+    callback();
+    handleError && handleError(err);
+  });
   child.once('exit', function(code) {
-    !done && handleError && removeTempFiles(argv);
+    !done && removeTempFiles(argv);
     if (code) {
       if (done) {
         return;
@@ -190,18 +201,6 @@ function install(cmd, name, argv, ver, pluginsCache, callback, handleError) {
       callback(pkgPath);
     }
   });
-  if (handleError) {
-    child.on('error', function(err) {
-      if (done) {
-        return;
-      }
-      done = true;
-      handleError(err);
-      removeTempFiles(argv);
-      removeDirSync(installPath);
-      callback();
-    });
-  }
 }
 
 function getRegistry(argv) {
@@ -320,8 +319,12 @@ exports.run = function(cmd, argv) {
   process.env.PATH && newPath.push(process.env.PATH);
   newPath = newPath.join(CMD_SUFFIX ? ';' : ':');
   process.env.PATH = newPath;
-  cp.spawn(cmd + CMD_SUFFIX, argv, formatCmdOptions({
+  var child = cp.spawn(cmd + CMD_SUFFIX, argv, formatCmdOptions({
     stdio: 'inherit',
     env: process.env
   }));
+  child.on('error', function(err) {
+    error((err && err.message) || String(err));
+    process.exitCode = 1;
+  });
 };

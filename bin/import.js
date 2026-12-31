@@ -1,7 +1,7 @@
 var fs = require('fs');
 
 function importModule(filepath, callback) {
-  return import(filepath).then(callback);
+  return import(filepath).then(callback, callback);
 }
 
 module.exports = function(filepath, callback) {
