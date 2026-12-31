@@ -12,9 +12,9 @@ https3.w2.org filter://https proxy://test:123@127.0.0.1:7788
 127.0.0.1:6666 rd2webui.w2.org
 
 ws2.w2.org proxy://127.0.0.1:7788 enable://intercept
-ws3.w2.org socks://127.0.0.1:1080 enable://intercept
+ws3.w2.org socks://127.0.0.1:10801 enable://intercept
 ws4.w2.org proxy://127.0.0.1:7788
-ws5.w2.org socks://127.0.0.1:1080
+ws5.w2.org socks://127.0.0.1:10801
 
 /\d+\.server-agent\.com/ enable://intercept host://127.0.0.1:5566
 

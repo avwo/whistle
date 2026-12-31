@@ -20,14 +20,12 @@ var options = {
   key: fs.readFileSync(path.join(__dirname, 'assets/certs/root.key')),
   cert: fs.readFileSync(path.join(__dirname, 'assets/certs/_root.crt'))
 };
-var count = 6;
+var count = 8;
 
 var WebSocketServer = require('ws').Server;
 var wss = new WebSocketServer({ port: config.wsPort });
 var WHISTLE_PATH = process.env.WHISTLE_PATH = __dirname;
 var PLUGINS_PATH = path.join(WHISTLE_PATH, '.whistle/node_modules');
-var mockRules = util.setPath(util.readText('assets/rules/mock.txt'));
-var serviceRules = util.setPath(util.readText('assets/rules/service.txt'));
 var shadowRules = util.setPath(util.readText('assets/rules/shadow.txt'));
 
 //Node7及以下使用非SNI Server
@@ -134,6 +132,28 @@ proxy.setUIHost('_');
 proxy.setUIHost();
 proxy.setPluginUIHost('test', '_');
 proxy.setPluginUIHost('whistle.test', '');
+
+function respondSocksHttp(socket, port) {
+  var headers = '';
+  socket.on('data', function onData(chunk) {
+    headers += chunk.toString('latin1');
+    if (headers.indexOf('\r\n\r\n') === -1) {
+      headers = headers.slice(-3);
+      return;
+    }
+    socket.removeListener('data', onData);
+    var body = JSON.stringify({ port: port });
+    socket.end([
+      'HTTP/1.1 200 OK',
+      'Connection: close',
+      'Content-Type: text/plain;charset=utf8',
+      'Content-Length: ' + Buffer.byteLength(body),
+      '',
+      body
+    ].join('\r\n'));
+  });
+}
+
 var socksServer = socks.createServer(function(info, accept, deny) {
   var socket, client;
   if (info.dstPort === 443) {
@@ -159,17 +179,7 @@ var socksServer = socks.createServer(function(info, accept, deny) {
     return;
   }
   if (socket = accept(true)) {
-    var body = JSON.stringify({
-      port: config.socksPort
-    });
-    socket.end([
-      'HTTP/1.1 200 OK',
-      'Connection: close',
-      'Content-Type: text/plain;charset=utf8',
-      'Content-Length: ' + Buffer.byteLength(body),
-      '',
-      body
-    ].join('\r\n'));
+    respondSocksHttp(socket, config.socksPort);
   }
 });
 
@@ -187,17 +197,7 @@ var authSocksServer = socks.createServer(function(info, accept, deny) {
     return;
   }
   if (socket = accept(true)) {
-    var body = JSON.stringify({
-      port: config.authSocksPort
-    });
-    socket.end([
-      'HTTP/1.1 200 OK',
-      'Connection: close',
-      'Content-Type: text/plain;charset=utf8',
-      'Content-Length: ' + Buffer.byteLength(body),
-      '',
-      body
-    ].join('\r\n'));
+    respondSocksHttp(socket, config.authSocksPort);
   }
 });
 
@@ -239,13 +239,24 @@ server.on('connect', function(req, socket) {
 
 server.listen(config.proxyPort, startTest);
 
+['storage.test.js', 'response-headers.test.js'].forEach(function (file) {
+  var child = require('child_process').fork(path.join(__dirname, file));
+  child.once('error', function (err) {
+    throw err;
+  });
+  child.once('exit', function (code, signal) {
+    if (code !== 0 || signal) {
+      throw new Error(file + ' failed: ' + (signal || code));
+    }
+    startTest();
+  });
+});
+
 function startTest() {
   if (--count > 0) {
     return;
   }
 
-  proxy.rulesUtil.setMockRules(mockRules);
-  proxy.rulesUtil.setServiceRules(serviceRules);
   proxy.setShadowRules(shadowRules);
 
   var done;

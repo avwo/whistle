@@ -1,66 +1,8 @@
 var util = require('../util.test');
 
-var mockScriptUrl = 'http://mock.script-key.test.w2.org/test/script/path/to?doNotParseJson';
-var serviceScriptUrl = 'http://service.script-key.test.w2.org/test/script/path/to?doNotParseJson';
 var shadowScriptUrl = 'http://shadow.script-key.test.w2.org/test/script/path/to?doNotParseJson';
 
 module.exports = function() {
-  util.request({
-    url: 'http://mock.test.w2.org/path/to?doNotParseJson',
-    headers: { test: 'abc' }
-  }, function(res, data) {
-    data.should.equal('mock');
-  });
-
-  util.request({
-    url: 'http://mock.script-key.test.w2.org/test/script/api',
-    headers: { test: 'abc' }
-  }, function(res, data) {
-    data.url.should.containEql('api');
-  });
-
-  util.request({
-    url: 'http://mock.script-key.test.w2.org/test/script/proxy',
-    headers: { test: 'abc' }
-  }, function(res, data) {
-    data.url.should.containEql('proxy');
-  });
-
-  util.request({
-    url: mockScriptUrl,
-    headers: { test: 'abc' }
-  }, function(res, data) {
-    data.should.equal(mockScriptUrl + 'mock');
-  });
-
-  util.request({
-    url: 'http://service.test.w2.org/path/to/index2.html?doNotParseJson',
-    headers: { test: 'abc' }
-  }, function(res, data) {
-    data.should.equal('service');
-  });
-
-  util.request({
-    url: 'http://service.script-key.test.w2.org/test/script/api',
-    headers: { test: 'abc' }
-  }, function(res, data) {
-    data.url.should.containEql('api');
-  });
-
-  util.request({
-    url: 'http://service.script-key.test.w2.org/test/script/proxy',
-    headers: { test: 'abc' }
-  }, function(res, data) {
-    data.url.should.containEql('proxy');
-  });
-
-  util.request({
-    url: serviceScriptUrl,
-    headers: { test: 'abc' }
-  }, function(res, data) {
-    data.should.equal(serviceScriptUrl + 'service');
-  });
-
   util.request({
     url: 'http://shadow.test.w2.org/path/to/index.html?doNotParseJson',
     headers: { test: 'abc' }

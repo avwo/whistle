@@ -7,14 +7,10 @@ module.exports = function(server, options) {
     req.on('error', next);
     res.on('error', next);
     req.setEncoding('utf8');
-    var body = '';
-    req.on('data', function(data) {
-      body += data;
-    });
-
     req.on('end', function() {
       res.end();
     });
+    req.resume();
   });
 
   app.use(function(err, req, res, next) {

@@ -45,9 +45,9 @@ https1.w2.org proxy://127.0.0.1:7788
 http://https2.w2.org https1.w2.org:18080
 https2.w2.org https://https1.w2.org:5566
 
-socks1.w2.org socks://127.0.0.1
+socks1.w2.org socks://127.0.0.1:10801
 socks2.w2.org socks://test:hello1234@127.0.0.1:1118
-socks3.w2.org socks://127.0.0.1 filter://https
+socks3.w2.org socks://127.0.0.1:10801 filter://https
 socks4.w2.org socks://test:hello1234@127.0.0.1:1118 filter://https
 
 socks5.w2.org socks1.w2.org

@@ -6,7 +6,7 @@ var w2Conf = require('../../lib/config');
 var ca = require('../../lib/https/ca');
 
 module.exports = function() {
-  var pair = ca.serverAgent.createCertificate('boringssl.example..');
+  var pair = ca.serverAgent.createCertificate('boringssl.example?');
   var pems = pair.cert.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);
   assert.strictEqual(pems.length, 3);
   var leaf = new crypto.X509Certificate(pems[0]);

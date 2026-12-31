@@ -145,7 +145,7 @@ exports.request = function(options, callback) {
         callback && callback(res, /\?resBody=/.test(options.url) ? body : (/doNotParseJson/.test(options.url) ? body : JSON.parse(body)), err);
       } catch(e) {
         /*eslint no-console: "off"*/
-        console.log(options);
+        console.log(options, body);
         throw e;
       }
       exit();

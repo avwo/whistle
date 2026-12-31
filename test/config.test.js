@@ -4,7 +4,7 @@ module.exports = {
   serverPort: 18080,
   wsPort: 18081,
   httpsPort: 5566,
-  socksPort: 1080,
+  socksPort: 10801,
   authSocksPort: 1118,
   proxyPort: 7788,
   httpServerPort: 2080,
