@@ -239,33 +239,89 @@
 
   var MAX_SIZE = 1024 * 512;
   var MAX_VAL_SIZE = 1024 * 64;
+  var SEND_DELAY = 500;
+  var SEND_TIMEOUT = 8000;
+  var MAX_BATCH_SIZE = 20;
+  var MAX_CACHE_COUNT = 500;
   var LOG_ID = '$LOG_ID';
   var cacheList = [];
   var origin = (location.origin || (location.protocol + '//' + location.host)) + '/';
+  var pendingTimer;
+  var sending;
 
   try {
     LOG_ID = decodeURIComponent(LOG_ID);
   } catch(e) {}
 
-  function setLog() {
-    if (!cacheList.length) {
+  function sendLog() {
+    sending = true;
+    var list = cacheList.splice(0, MAX_BATCH_SIZE);
+    var timer;
+    var xhr;
+    var finished = false;
+    var done = function() {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      sending = false;
+      scheduleSend(!!cacheList.length);
+    };
+    try {
+      xhr = new XMLHttpRequest();
+      var url = '$BASE_URL' + getPathPrefix() + '$LOG_CGI';
+      xhr.open('POST', url);
+      xhr.setRequestHeader('Content-Type', url.indexOf(origin) ? 'text/plain' : 'application/json');
+      // 同一时刻只允许一个上报请求，避免占用页面的同 host 连接池
+      xhr.onload = xhr.onerror = xhr.ontimeout = xhr.onabort = done;
+      try {
+        xhr.timeout = SEND_TIMEOUT;
+      } catch (e) {}
+      timer = setTimeout(function() {
+        try {
+          xhr.abort();
+        } catch (e) {}
+        done();
+      }, SEND_TIMEOUT);
+      xhr.send(JSON.stringify({ list: list }));
+    } catch (e) {
+      done();
+    }
+  }
+
+  function scheduleSend(immediate) {
+    if (sending || pendingTimer || document.hidden) {
       return;
     }
-    var list = cacheList.splice(0, 10);
-    var xhr = new XMLHttpRequest();
-    var url = '$BASE_URL' + getPathPrefix() + '$LOG_CGI';
-    xhr.open('POST', url);
-    xhr.setRequestHeader('Content-Type', url.indexOf(origin) ? 'text/plain' : 'application/json');
-    xhr.onload = function() {};
-    xhr.send(JSON.stringify({ list: list }));
+    pendingTimer = setTimeout(function() {
+      pendingTimer = null;
+      if (cacheList.length && !document.hidden) {
+        sendLog();
+      }
+    }, immediate ? 0 : SEND_DELAY);
   }
 
   function addLog(level, text) {
     cacheList.push([new Date().getTime(), level, LOG_ID, text].join('\r'));
+    if (cacheList.length > MAX_CACHE_COUNT) {
+      cacheList.splice(0, cacheList.length - MAX_CACHE_COUNT);
+    }
     if (typeof window.onWhistleLogSend === 'function') {
       window.onWhistleLogSend(level, text);
     }
-    setTimeout(setLog, 60);
+    scheduleSend();
+  }
+
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', function() {
+      if (!document.hidden) {
+        scheduleSend();
+      }
+    });
   }
 
   function getPageInfo() {
