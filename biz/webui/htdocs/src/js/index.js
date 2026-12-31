@@ -23,6 +23,7 @@ var storage = require('./storage');
 var Dialog = require('./dialog');
 var ListDialog = require('./list-dialog');
 var FilterBtn = require('./filter-btn');
+var ModalHeader = require('./modal-header');
 var message = require('./message');
 var UpdateAllBtn = require('./update-all-btn');
 var ContextMenu = require('./context-menu');
@@ -43,6 +44,7 @@ var CloseBtn = require('./close-btn');
 var CreateRuleDialog = require('./create-rule');
 var TestRuleDialog = require('./test-rule');
 var ModalFooter = require('./modal-footer');
+var Input = require('./input');
 
 var TEMP_LINK_RE = /^(?:[\w-]+:\/\/)?<?temp(?:\/([\da-z]{64}|blank))?(?:\.[\w-]+)?>?$/;
 var FILE_PATH_RE = /^(?:[\w-]+:\/\/)?<?((?:[a-z]:[\\/]|\/).+)>?$/i;
@@ -72,6 +74,8 @@ var hideMenus = !!(query.hideMenus || query.hideMenu);
 var hideLeftMenu;
 var showTreeView;
 var dataUrl;
+var setFilterImport;
+var handleDataUrl;
 var TABS = ['network', 'rules', 'values', 'plugins'];
 var TEXT_SUFFIX_RE = /[\w-]\.(?:txt|csv|tsv|json|xml|yaml|yml|ini|conf|log|html|htm|css|js|py|java|c|cpp|h|sh|php|sql|md|markdown|rtf|tex|bib|vcf)(>)?$/i;
 var findDOMNode = ReactDOM.findDOMNode;
@@ -100,6 +104,7 @@ var noModal = util.noModal;
 var toKeys = util.toKeys;
 var CMD = util.CMD;
 var isCtrl = util.isCtrl;
+var getDataUrl = util.getDataUrl;
 var formatFilename = util.formatFilename;
 var createHover = util.createHover;
 var focus = util.focus;
@@ -119,6 +124,9 @@ var DEL_VALUE = CMF_DEL_MSG + 'all follow values or group?';
 var DISABLE_TIPS = 'Do you confirm disabling all ';
 var DISABLE_RULES = DISABLE_TIPS + 'rules?';
 var DISABLE_PLUGINS = DISABLE_TIPS + 'plugins?';
+var addNetworkList = dataCenter.addNetworkList;
+var rulesCgi = dataCenter.rules;
+var valuesCgi = dataCenter.values;
 
 function getSelectedClass(selected) {
   return selected ? ' w-menu-selected' : '';
@@ -170,12 +178,13 @@ function preventInputBlur(e) {
   e.target.nodeName != 'INPUT' && preventBlur(e);
 }
 
-globalWin.setWhistleDataUrl = function(url) {
-  if (url = trimStr(url)) {
-    if (dataCenter.handleDataUrl) {
-      dataCenter.handleDataUrl(url);
+globalWin.setWhistleDataUrl = function(url, filterImport) {
+  if (url = url && getDataUrl(url)) {
+    if (handleDataUrl) {
+      handleDataUrl(url, filterImport);
     } else {
       dataUrl = url;
+      setFilterImport = filterImport;
     }
     return true;
   }
@@ -186,7 +195,7 @@ globalWin.showWhistleMessage = function(options) {
   message[options.level || options.type || 'info'](options.text || options.msg || options.message);
 };
 
-globalWin.showWhistleWebUI = function(name) {
+globalWin.showWhistleWebUI = globalWin.showWhistlePage = function(name) {
   name = isStr(name) ? name.toLowerCase() : '';
   if (TABS.indexOf(name) !== -1) {
     trigger('show' + util.upperFirst(name));
@@ -830,8 +839,7 @@ var Index = React.createClass({
   },
   reloadData: function (quite) {
     var self = this;
-    var dialog = $('.w-reload-data-tips').closest('.w-confirm-reload');
-    var name = dialog.find('.w-reload-data-tips').attr('data-name');
+    var name = $(self.refs.reloadTips).attr('data-name');
     var isRules = name === 'rules';
     quite = quite === true;
     var handleResponse = function (data, xhr) {
@@ -854,10 +862,10 @@ var Index = React.createClass({
       }
     };
     if (isRules) {
-      dataCenter.rules.list(handleResponse);
+      rulesCgi.list(handleResponse);
       trigger('reloadRulesRecycleBin');
     } else {
-      dataCenter.values.list(handleResponse);
+      valuesCgi.list(handleResponse);
       trigger('reloadValuesRecycleBin');
     }
   },
@@ -893,7 +901,7 @@ var Index = React.createClass({
     var self = this;
     var dialog = self.refs.confirmReload;
     clearTimeout(self.reloadTimer);
-    var tips = $('.w-reload-data-tips');
+    var tips = $(self.refs.reloadTips);
     tips.attr('data-name', self.state.name);
     if (!force && !dialog.isVisible()) {
       self.reloadTimer = setTimeout(self.reloadDataQuite, 1000);
@@ -964,7 +972,7 @@ var Index = React.createClass({
       break;
     }
   },
-  onCloseChooseFileTypeDialog: function() {
+  onCloseChooseFileType: function() {
     this.setState({ selectedSessions: null });
   },
   componentDidMount: function () {
@@ -1204,7 +1212,7 @@ var Index = React.createClass({
         if (!sure) {
           return;
         }
-        dataCenter.rules.add(
+        rulesCgi.add(
           {
             name: filename,
             value: data.data,
@@ -1239,7 +1247,7 @@ var Index = React.createClass({
         if (!sure) {
           return;
         }
-        dataCenter.values.add(
+        valuesCgi.add(
           {
             name: filename,
             value: data.data,
@@ -2077,10 +2085,10 @@ var Index = React.createClass({
         });
       }
     } catch (e) {}
-    self.handleDataUrl(dataUrl || util.getDataUrl());
-    dataCenter.handleDataUrl = self.handleDataUrl;
-    dataUrl = null;
-
+    handleDataUrl = function(url, filterImport) {
+      self.importSessionsFromUrl(url, filterImport === true);
+    };
+    handleDataUrl(dataUrl || getDataUrl(), !dataUrl || setFilterImport);
     var INTERVAL = 6000;
     var curNetworkSettings;
     var curRulesSettings;
@@ -2147,16 +2155,6 @@ var Index = React.createClass({
       util.openInNewWin(editorWin.getEditorValue() || '');
     } catch (e) {}
   },
-  handleDataUrl: function(url) {
-    if (url = trimStr(url)) {
-      var self = this;
-      dataCenter.getRemoteData(url, function(err, data) {
-        if (!err) {
-          self.importAnySessions(data);
-        }
-      });
-    }
-  },
   importAnySessions: function (data) {
     if (data && !handleImportData(data)) {
       var isArray = isArr(data);
@@ -2165,7 +2163,7 @@ var Index = React.createClass({
         data = [data];
       }
       if (isArr(data)) {
-        dataCenter.addNetworkList(data);
+        addNetworkList(data);
       } else {
         this.importHarSessions(data);
       }
@@ -2322,21 +2320,15 @@ var Index = React.createClass({
       return dataCenter.pauseNetworkRecord();
     }
     var refresh = type === 'refresh';
-    if (refresh) {
-      trigger('changeRecordState');
-    } else {
-      trigger('changeRecordState', 'stop');
-    }
+    trigger('changeRecordState', refresh ? '' : 'stop');
     dataCenter.stopNetworkRecord(!refresh);
-    if (refresh) {
-      return self.autoRefresh();
-    }
+    refresh && self.autoRefresh();
   },
   showNetwork: function (e, cb) {
     var self = this;
     if (self.state.name == 'network') {
       e && !self.state.showLeftMenu && self.showNetworkOptions();
-      return;
+      return isFunc(cb) && cb();
     }
     self.setMenuOptionsState();
     self.setState(
@@ -2350,9 +2342,7 @@ var Index = React.createClass({
           self._isAtBottom = false;
           self.autoRefresh && self.autoRefresh();
         }
-        if (isFunc(cb)) {
-          cb();
-        }
+        isFunc(cb) && cb();
       }
     );
     changePageName('network');
@@ -2414,7 +2404,7 @@ var Index = React.createClass({
     this.refs.exportDialog.show('valuesSettings', this.getValuesSettings());
   },
   getInputValue: function () {
-    return formatFilename(this.refs.sessionsName.value.trim());
+    return formatFilename(this.state.filename.trim());
   },
   filterFilename: function (e) {
     this.setState({ filename: formatFilename(e.target.value) });
@@ -2432,11 +2422,14 @@ var Index = React.createClass({
       return self.showAndActiveValues({ id: 'exportValues', selectedList: getExportNames(state.values, curItem) });
     }
   },
-  importSessionsFromUrl: function (url) {
+  importSessionsFromUrl: function (url, filterImport) {
     var self = this;
     url && dataCenter.getRemoteData(url, function (err, data) {
-      if (!err) {
-        self.importAnySessions(data);
+      if (!err && data) {
+        self.showNetwork(null, function() {
+          self.importAnySessions(data);
+          filterImport && trigger('filterImport');
+        });
       }
     });
   },
@@ -2493,7 +2486,7 @@ var Index = React.createClass({
       var name = item.name;
 
       if (!modal.exists(name)) {
-        dataCenter.values.add({ name: name }, function (data, xhr) {
+        valuesCgi.add({ name: name }, function (data, xhr) {
           if (data && data.ec === 0) {
             var item = modal.add(name);
             self.setValuesActive(name);
@@ -2813,7 +2806,7 @@ var Index = React.createClass({
     } else if (groupItem) {
       params.groupName = groupItem.name;
     }
-    dataCenter.rules.add(params, function (data, xhr) {
+    rulesCgi.add(params, function (data, xhr) {
       if (data && data.ec === 0) {
         var item = modal[addToTop ? 'unshift' : 'add'](name);
         target.value = '';
@@ -2885,7 +2878,7 @@ var Index = React.createClass({
     } else if (groupItem) {
       params.groupName = groupItem.name;
     }
-    dataCenter.values.add(params, function (data, xhr) {
+    valuesCgi.add(params, function (data, xhr) {
       if (data && data.ec === 0) {
         var item = modal.add(name);
         target.value = '';
@@ -2980,7 +2973,7 @@ var Index = React.createClass({
       return;
     }
     var curName = activeItem.name;
-    dataCenter.rules.rename(
+    rulesCgi.rename(
       { name: curName, newName: name },
       function (data, xhr) {
         if (data && data.ec === 0) {
@@ -3020,7 +3013,7 @@ var Index = React.createClass({
       return;
     }
     var curName = activeItem.name;
-    dataCenter.values.rename(
+    valuesCgi.rename(
       { name: curName, newName: name },
       function (data, xhr) {
         if (data && data.ec === 0) {
@@ -3062,7 +3055,7 @@ var Index = React.createClass({
       return;
     }
     var self = this;
-    dataCenter.rules[item.isDefault ? 'enableDefault' : 'select'](
+    rulesCgi[item.isDefault ? 'enableDefault' : 'select'](
       item,
       function (data, xhr) {
         if (data && data.ec === 0) {
@@ -3078,7 +3071,7 @@ var Index = React.createClass({
               'Rules are currently disabled. Enable them now?',
               function (sure) {
                 if (sure) {
-                  dataCenter.rules.disableAllRules(
+                  rulesCgi.disableAllRules(
                     { disabledAllRules: 0 },
                     function (data, xhr) {
                       if (data && data.ec === 0) {
@@ -3106,7 +3099,7 @@ var Index = React.createClass({
   },
   unselectRules: function (item) {
     var self = this;
-    dataCenter.rules[item.isDefault ? 'disableDefault' : 'unselect'](
+    rulesCgi[item.isDefault ? 'disableDefault' : 'unselect'](
       item,
       function (data, xhr) {
         if (data && data.ec === 0) {
@@ -3139,7 +3132,7 @@ var Index = React.createClass({
       return;
     }
     var self = this;
-    dataCenter.values.add(item, function (data, xhr) {
+    valuesCgi.add(item, function (data, xhr) {
       if (data && data.ec === 0) {
         self.setSelected(self.state.values, item.name);
         self.triggerValuesChange('save');
@@ -3237,7 +3230,7 @@ var Index = React.createClass({
   },
   removeRulesBatch: function(list) {
     var self = this;
-    dataCenter.rules.remove({ list: list }, function (data, xhr) {
+    rulesCgi.remove({ list: list }, function (data, xhr) {
       if (data && data.ec === 0) {
         var nextItem;
         var modal = self.state.rules;
@@ -3260,7 +3253,7 @@ var Index = React.createClass({
   },
   removeValuesBatch: function(list) {
     var self = this;
-    dataCenter.values.remove({ list: list }, function (data, xhr) {
+    valuesCgi.remove({ list: list }, function (data, xhr) {
       if (data && data.ec === 0) {
         var nextItem;
         var modal = self.state.values;
@@ -3458,7 +3451,7 @@ var Index = React.createClass({
     var self = this;
     var state = self.state;
     var checked = !state.disabledAllRules;
-    dataCenter.rules.disableAllRules(
+    rulesCgi.disableAllRules(
       { disabledAllRules: checked ? 1 : 0 },
       function (data, xhr) {
         if (data && data.ec === 0) {
@@ -3543,7 +3536,7 @@ var Index = React.createClass({
   },
   setMultipleCohice: function (checked) {
     var self = this;
-    dataCenter.rules.allowMultipleChoice(
+    rulesCgi.allowMultipleChoice(
       { allowMultipleChoice: checked ? 1 : 0 },
       function (data, xhr) {
         if (data && data.ec === 0) {
@@ -3561,7 +3554,7 @@ var Index = React.createClass({
   },
   setBackRulesFirst: function (checked) {
     var self = this;
-    dataCenter.rules.enableBackRulesFirst(
+    rulesCgi.enableBackRulesFirst(
       { backRulesFirst: checked ? 1 : 0 },
       function (data, xhr) {
         if (data && data.ec === 0) {
@@ -3611,7 +3604,7 @@ var Index = React.createClass({
       entry = util.harToSession(entry);
       entry && sessions.push(entry);
     });
-    dataCenter.addNetworkList(sessions);
+    addNetworkList(sessions);
   },
   uploadSessionsForm: function (data) {
     if (!(data instanceof FormData)) {
@@ -3644,7 +3637,7 @@ var Index = React.createClass({
       });
       return;
     }
-    dataCenter.upload.importSessions(data, dataCenter.addNetworkList);
+    dataCenter.upload.importSessions(data, addNetworkList);
   },
   getExportSessions: function() {
     var self = this;
@@ -3708,8 +3701,9 @@ var Index = React.createClass({
       return;
     }
     var self = this;
-    var name = self.refs.sessionsName.value.trim();
-    self.exportSessions(self.state.exportFileType, name, self.state.selectedSessions);
+    var state = self.state;
+    var name = state.filename.trim();
+    self.exportSessions(state.exportFileType, name, state.selectedSessions);
     self.hideExportDialog();
   },
   exportAll: function () {
@@ -4064,7 +4058,7 @@ var Index = React.createClass({
           + (rulesOnlyMode || rulesMode ? ' w-show-rules-mode' : '')
         }
       >
-        <div className={'w-menu w-' + name + '-menu-list' + hideStyle + (showLeftMenu ? '' : ' w-top')} onContextMenu={self.onTopContextMenu}>
+        <div className={'w-menu w-middle w-' + name + '-menu-list' + hideStyle + (showLeftMenu ? '' : ' w-top')} onContextMenu={self.onTopContextMenu}>
           <a
             onClick={self.toggleLeftMenu}
             draggable="false"
@@ -4465,7 +4459,7 @@ var Index = React.createClass({
               draggable="false"
             >
               <Icon name={networkType} />
-              <i className="w-left-menu-name">Network</i>
+              <i className="w-name">Network</i>
             </a>
             <a
               onClick={showRules}
@@ -4474,7 +4468,7 @@ var Index = React.createClass({
               draggable="false"
             >
               <Icon name="list" className={disabledAllRules ? 'w-disabled' : ''} />
-              <i className="w-left-menu-name">Rules</i>
+              <i className="w-name">Rules</i>
               <i
                 className="w-menu-changed"
                 style={getHideStyle(!state.rules.hasChanged())}
@@ -4489,7 +4483,7 @@ var Index = React.createClass({
               draggable="false"
             >
               <Icon name="folder-close" />
-              <i className="w-left-menu-name">Values</i>
+              <i className="w-name">Values</i>
               <i
                 className="w-menu-changed"
                 style={getHideStyle(!state.values.hasChanged())}
@@ -4504,7 +4498,7 @@ var Index = React.createClass({
               draggable="false"
             >
               <Icon name="th-large" className={disabledAllPlugins ? 'w-disabled' : ''} />
-              <i className="w-left-menu-name">Plugins</i>
+              <i className="w-name">Plugins</i>
             </a>
           </div>
           {state.hasRules ? (
@@ -4653,11 +4647,12 @@ var Index = React.createClass({
           onEnableHttps={self.interceptHttpsConnects}
           onEnableHttp2={self.enableHttp2}
         />
-        <Dialog ref="chooseFileType" wstyle="w-choose-file-type" onClose={self.onCloseChooseFileTypeDialog}>
+        <Dialog ref="chooseFileType" wstyle="w-choose-type" onClose={self.onCloseChooseFileType}>
+          <ModalHeader>Export Sessions</ModalHeader>
           <div className="modal-body">
-            <label className="w-choose-file-type-label">
+            <label className="w-choose-label">
               Save as
-              <input
+              <Input
                 ref="sessionsName"
                 value={state.filename}
                 onChange={self.filterFilename}
@@ -4714,7 +4709,7 @@ var Index = React.createClass({
           <div className="modal-body">
             <label>
               Times:
-              <input
+              <Input
                 ref="replayCount"
                 placeholder={'1-' + MAX_REPEAT_TIMES}
                 onKeyDown={replayRepeat}
@@ -4773,10 +4768,10 @@ var Index = React.createClass({
             </a>
           </div>
         </Dialog>
-        <Dialog ref="confirmReload" wstyle="w-confirm-reload">
+        <Dialog ref="confirmReload" wstyle="w-reload">
           <div className="modal-body">
             <CloseBtn />
-            <div className="w-reload-data-tips"></div>
+            <div ref="reloadTips" />
           </div>
           <div className="modal-footer">
             <button
@@ -4815,6 +4810,7 @@ var Index = React.createClass({
         />
         <ListDialog
           ref="selectRulesDialog"
+          title="Export Rules"
           name="rules"
           modal={state.rules}
           list={state.rules.list}

@@ -74,7 +74,7 @@ var ToolBox = React.createClass({
       this._saveCodecText
     );
   },
-  generageQRCode: function () {
+  createQRCode: function () {
     this.refs.qrcodeDialog.show(this.state.qrcodeValue);
   },
   parseJSON: function () {
@@ -84,18 +84,14 @@ var ToolBox = React.createClass({
     var self = this;
     var value = self.state.jsonValue;
     value = value && util.parseRawJson(value);
-    if (!value) {
-      return;
-    }
-    self.setState({
+    value && self.setState({
       jsonValue: util.stringify(value)
     }, self._saveJSONValue);
   },
   encode: function () {
     var self = this;
     try {
-      var value = util.toBase64(self.state.codecText);
-      self.refs.textDialog.show(value);
+      self.refs.textDialog.show(util.toBase64(self.state.codecText));
     } catch (e) {
       win.alert(e.message);
     }
@@ -103,8 +99,7 @@ var ToolBox = React.createClass({
   decode: function () {
     var self = this;
     try {
-      var value = util.decodeBase64(self.state.codecText).text;
-      self.refs.textDialog.show(value);
+      self.refs.textDialog.show(util.decodeBase64(self.state.codecText).text);
     } catch (e) {
       win.alert(e.message);
     }
@@ -167,7 +162,7 @@ var ToolBox = React.createClass({
           <button
             className="btn btn-primary"
             disabled={!notEmpty(qrcodeValue)}
-            onClick={self.generageQRCode}
+            onClick={self.createQRCode}
           >
             Show
           </button>

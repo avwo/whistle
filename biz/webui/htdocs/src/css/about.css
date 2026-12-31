@@ -1,19 +1,19 @@
-.w-about-dialog .modal-dialog {
+.w-about .modal-dialog {
   width: 390px;
 }
-.w-about-dialog .modal-dialog .modal-body {
+.w-about .modal-dialog .modal-body {
   padding-bottom: 15px;
 }
-.w-about-dialog-ctn {
+.w-about-ctn {
   display: inline-block;
   padding-top: 10px;
   margin-left: 20px;
 }
-.w-about-dialog-title {
+.w-about-title {
   margin-bottom: 10px;
   display: block;
 }
-.w-about-dialog img {
+.w-about img {
   width: 60px;
   vertical-align: top;
   margin-top: 10px;

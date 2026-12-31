@@ -1,8 +1,24 @@
+var assert = require('assert');
+var crypto = require('crypto');
 var util = require('../util.test');
 var config = require('../config.test');
 var w2Conf = require('../../lib/config');
+var ca = require('../../lib/https/ca');
 
 module.exports = function() {
+  var pair = ca.serverAgent.createCertificate('boringssl.example..');
+  var pems = pair.cert.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);
+  assert.strictEqual(pems.length, 3);
+  var leaf = new crypto.X509Certificate(pems[0]);
+  var goodLeaf = new crypto.X509Certificate(pems[1]);
+  var root = new crypto.X509Certificate(pems[2]);
+  assert(leaf.serialNumber.length / 2 > 37);
+  assert(leaf.checkPrivateKey(crypto.createPrivateKey(pair.key)));
+  assert(goodLeaf.checkPrivateKey(crypto.createPrivateKey(pair.key)));
+  assert(goodLeaf.checkHost('boringssl.example'));
+  assert.strictEqual(goodLeaf.issuer, root.subject);
+  assert(goodLeaf.verify(root.publicKey));
+
   util.request('http://127.0.0.1:18080/auto2http.html', function(res, data) {
     data.url.should.be.equal('/auto2http.html');
   });

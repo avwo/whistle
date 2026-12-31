@@ -30,7 +30,9 @@ var theme = 'light';
 var mediaMatches = false;
 var borderColor;
 var THEMES = ['auto', 'dark', 'light'];
+var FONT_SIZE_OPTIONS = ['Small', 'Medium', 'Large'];
 var SELECT_TAG = '<select class="form-control"></select>';
+var docElem = document.documentElement;
 
 var findElem = function(selector) {
   return dialog.find(selector);
@@ -46,20 +48,32 @@ var setTheme = function() {
   }
   theme = newTheme;
   try {
-    var doc = document.documentElement;
-    if (doc.getAttribute('data-theme') !== theme) {
-      doc.setAttribute('data-theme', theme);
+    if (docElem.getAttribute('data-theme') !== theme) {
+      docElem.setAttribute('data-theme', theme);
     }
-    var style = getComputedStyle(doc);
+    var style = getComputedStyle(docElem);
     borderColor = style.getPropertyValue('--c-border').trim();
   } catch (e) {}
 };
 var handleThemeChange = setTheme;
 
 var appearanceMode = storage.get('appearanceMode');
+var fontSize = storage.get('fontSize');
 if (THEMES.indexOf(appearanceMode) === -1) {
   appearanceMode = 'auto';
 }
+var FONT_SIZE_MAP = {
+  'Small': '12px',
+  'Medium': '13px',
+  'Large': '14px'
+};
+function setFontSize(size) {
+  fontSize = FONT_SIZE_OPTIONS.indexOf(size) === -1 ? 'Medium' : size;
+  storage.set('fontSize', fontSize);
+  docElem.style.setProperty('--f-size', FONT_SIZE_MAP[fontSize]);
+}
+
+setFontSize(fontSize);
 
 function getTotal(cur, max) {
   return cur + ' (Total: ' + max + ')';
@@ -212,6 +226,7 @@ function createDialog() {
       '<div class="w-online-ctn"></div>' +
       '<div class="w-online-info">' +  proxyInfoList.join('') + '</div>' +
       '<h5 class="w-online-option w-theme"><strong>Theme:</strong>' + createSelect(THEMES) + '</h5>'+
+      '<h5 class="w-online-option w-font-size"><strong>Font Size:</strong>' + createSelect(FONT_SIZE_OPTIONS) + '</h5>'+
       '<h5 class="w-online-option w-dns-order"><strong>DNS Order:</strong>' + SELECT_TAG + '</h5>' +
       '<p><a class="w-view-dns">Clear DNS Cache</a></p>' +
       '<p><a class="w-online-dns">View Custom DNS Servers</a></p>' +
@@ -222,12 +237,16 @@ function createDialog() {
       '</div></div></div></div>'
     ).appendTo(document.body);
     var appearanceSelect = findElem('.w-theme select');
+    var fontSizeSelect = findElem('.w-font-size select');
     appearanceSelect.on('change', function(e) {
       var val = e.target.value;
       storage.set('appearanceMode', val);
       setAppearanceMode(val);
     });
     appearanceSelect.val(appearanceMode);
+    fontSizeSelect.val(fontSize).on('change', function(e) {
+      setFontSize(e.target.value);
+    });
     getDnsSelect().on('change', function(e) {
       var target = e.target;
       var order = +target.value;
@@ -416,7 +435,11 @@ var Online = React.createClass({
             showSysErr(xhr);
             return;
           }
-          self.setState({ clientIps: data.reverse().join('\n') });
+          var clientIps = data.reverse().join('\n');
+          if (!clientIps) {
+            return message.info('No client IPs found');
+          }
+          self.setState({ clientIps: clientIps });
           self.refs.clientIps.show();
         });
       });
@@ -630,7 +653,7 @@ var Online = React.createClass({
     var self = this;
     var state = self.state;
     var server = state.server || '';
-    var clientIps = state.clientIps || '127.0.0.1';
+    var clientIps = state.clientIps;
 
     return (
       <a
@@ -647,7 +670,7 @@ var Online = React.createClass({
         ) : (server.ipv6Only ? '(IPv6)' : null)}
         <Dialog
           ref="confirmReload"
-          wstyle="w-confirm-reload w-confirm-reload-global"
+          wstyle="w-reload w-reload-global"
         >
           <div className="modal-body">
             <CloseBtn />

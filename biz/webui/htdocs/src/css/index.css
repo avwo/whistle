@@ -28,7 +28,7 @@
 }
 .w-menu .w-online {
   position: absolute;
-  top: 0;
+  top: 1px;
   right: 0;
 }
 .w-menu :is(.w-online, a:hover),
@@ -180,26 +180,27 @@
   text-decoration: underline;
 }
 
-.w-choose-file-type .modal-dialog {
+.w-choose-type .modal-dialog {
   width: 500px;
 }
-.w-choose-file-type .modal-footer, .w-choose-file-type-label {
+
+.w-choose-label {
+  display: flex;
+  align-items: center;
+  margin: 5px 0;
+}
+.w-choose-type .modal-footer, .w-choose-label {
   white-space: nowrap;
 }
-.w-choose-file-type-label .form-control {
+.w-choose-label .form-control {
   margin-left: 10px;
-  width: 325px;
+  width: 330px;
   display: inline-block;
   font-weight: normal;
 }
-.w-choose-file-type-label select.form-control {
+.w-choose-label select.form-control {
   margin: 0 5px;
   width: 80px;
-}
-
-.w-confirm-import-dialog .modal-dialog {
-  width: 320px;
-  font-weight: bold;
 }
 
 .w-switch-layout {
@@ -219,6 +220,9 @@
 .w-show-left-menu .w-nav-menu {
   display: none;
 }
+.w-nav-menu > a, .w-left-menu a  {
+  transition: all 0.3s ease;
+}
 .w-left-menu a {
   display: block;
   position: relative;
@@ -229,18 +233,18 @@
   text-decoration: none !important;
   color: var(--c-default);
 }
-.w-left-menu a span {
-  margin-right: 5px;
-}
-.w-left-menu a .w-left-menu-name {
+.w-left-menu .w-name {
   display: block;
   font-style: normal;
-  font-size: 12px;
+  font-size: var(--f-size);
   zoom: 1;
   transform: scale(0.8, 0.8);
   width: 65px;
-  margin-left: -10px;
+  margin-left: -9px;
   white-space: nowrap;
+}
+.w-left-menu .glyphicon {
+  font-size: 15px;
 }
 .w-left-menu-tips {
   padding: 6px 10px;
@@ -319,14 +323,13 @@
   border: var(--v-border);
   border-radius: 3px;
   height: 24px;
-  font-size: 12px;
+  font-size: var(--f-size);
   padding-left: 5px;
 }
 
 .w-rootca-type {
   width: 92px;
-  float: right;
-  margin: 3px 15px 0 0;
+  margin-right: 5px;
 }
 
 .w-rootca-url-wrap {

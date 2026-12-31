@@ -1,5 +1,21 @@
 [中文](./CHANGELOG.md) · English
 
+## v2.10.16
+1. feat: Added the `createRule` method to `bin/api` for creating rules.
+2. refactor: Refined UI styles to enhance overall visual consistency.
+3. fix: https://github.com/avwo/whistle-client/issues/145
+4. fix: https://github.com/avwo/whistle/pull/1392
+
+## v2.10.15
+1. feat: Support customizing the UI font size for a better reading experience
+2. feat: Improve the time display format to make time information more intuitive and easier to read
+3. fix: https://github.com/avwo/whistle/issues/1386
+
+## v2.10.14
+1. fix: Fixed an issue where requests responded to directly via rules could not display request content (if any) in the capture list.
+2. fix: https://github.com/avwo/whistle/issues/1378
+3. feat: Added JSON5 support in the UI to parse certain non-standard JSON strings; users can use Format to convert such strings into standard JSON.
+
 ## v2.10.13
 1. fix: https://github.com/avwo/whistle/issues/1375
 2. fix: https://github.com/avwo/whistle/issues/1369

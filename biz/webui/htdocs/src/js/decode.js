@@ -1,11 +1,14 @@
 var toByteArray = require('base64-js').toByteArray;
 var base64Decode = require('js-base64').Base64.decode;
-var isUtf8 = require('./is-utf8');
 
 var gbkDecoder;
+var utf8Decoder;
 if (self.TextDecoder) {
   try {
-    gbkDecoder = new self.TextDecoder('GB18030');
+    gbkDecoder = new self.TextDecoder('GB18030', { fatal: true });
+  } catch (e) {}
+  try {
+    utf8Decoder = new self.TextDecoder('utf-8', { fatal: true });
   } catch (e) {}
 }
 
@@ -20,11 +23,14 @@ self.getText = function(base64) {
   if (!arr) {
     return '';
   }
-  if (!isUtf8(arr)) {
+  if (utf8Decoder) {
     try {
-      if (gbkDecoder) {
-        return gbkDecoder.decode(arr);
-      }
+      return utf8Decoder.decode(arr);
+    } catch (e) {}
+  }
+  if (gbkDecoder) {
+    try {
+      return gbkDecoder.decode(arr);
     } catch (e) {}
   }
   try {

@@ -16,16 +16,16 @@
 .w-online-ctn p {
   margin: -23px 0 5px 36px;
 }
-.w-confirm-reload {
+.w-reload {
   z-index: var(--z-max);
 }
-.w-confirm-reload-global {
+.w-reload-global {
   z-index: calc(var(--z-max) + 1);
 }
-.w-confirm-reload .modal-dialog {
+.w-reload .modal-dialog {
   width: 310px;
 }
-.w-confirm-reload .modal-body {
+.w-reload .modal-body {
   font-weight: bold;
   line-height: 1.8;
   padding: 10px 20px;

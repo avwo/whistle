@@ -10,6 +10,7 @@ var TypeSelect = require('./type-select');
 var Dialog = require('./dialog');
 var ModalHeader = require('./modal-header');
 var ModalFooter = require('./modal-footer');
+var Input = require('./input');
 
 var getInjectValue = util.getInjectValue;
 var getRandomKey = util.getRandomKey;
@@ -322,15 +323,15 @@ module.exports = {
             value={action.key} disabled={disabled} onChange={this.onKeyChange} placeholder={placeholder} />;
   },
   renderKey: function(key, placeholder, disabled, keepSpace, onClick, className) {
-    return <input type="text" value={getValue(key, keepSpace)} className={'form-control ' + (className || '')} maxLength="2560" readOnly={!!onClick}
+    return <Input type="text" value={getValue(key, keepSpace)} className={'form-control ' + (className || '')} maxLength="2560" readOnly={!!onClick}
       onClick={onClick} placeholder={placeholder} disabled={disabled} onChange={this.onKeyChange} data-keep-space={keepSpace || null} />;
   },
   renderKV: function(data, keyPlaceholder, valuePlaceholder, disabled, keepKeySpace, keepValueSpace) {
     var self = this;
     return [
-      <input type="text" value={getValue(data.key, keepKeySpace)} className="form-control w-190 mr-10" maxLength="2560"
+      <Input type="text" value={getValue(data.key, keepKeySpace)} className="form-control w-190 mr-10" maxLength="2560"
         placeholder={keyPlaceholder} disabled={disabled} onChange={self.onKeyChange} data-keep-space={keepKeySpace || null} />,
-      <input type="text" value={getValue(data.value, keepValueSpace)} className="form-control" maxLength="2560"
+      <Input type="text" value={getValue(data.value, keepValueSpace)} className="form-control" maxLength="2560"
         placeholder={valuePlaceholder} disabled={disabled} onChange={self.onValueChange} data-keep-space={keepValueSpace || null} />
     ];
   },

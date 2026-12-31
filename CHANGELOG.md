@@ -2,6 +2,22 @@
 
 中文 · [English](./CHANGELOG-en_US.md)
 
+## v2.10.16
+1. feat: `bin/api` 增加 `createRule` 方法，用于创建规则。
+2. refactor: 调整界面样式，提升整体视觉一致性。
+3. fix: https://github.com/avwo/whistle-client/issues/145
+4. fix: https://github.com/avwo/whistle/pull/1392
+
+## v2.10.15
+1. feat: 支持自定义界面字体大小，提升阅读体验
+2. feat: 优化时间显示格式，使时间信息更直观、更易读
+3. fix: https://github.com/avwo/whistle/issues/1386
+
+## v2.10.14
+1. fix: 修复规则直接响应的请求在抓包列表中不显示请求内容（如有）的问题
+2. fix: https://github.com/avwo/whistle/issues/1378
+3. feat: 界面支持 JSON5 解析非标准 JSON 字符串，并可通过 Format 转换为标准 JSON
+
 ## v2.10.13
 1. fix: https://github.com/avwo/whistle/issues/1375
 2. fix: https://github.com/avwo/whistle/issues/1369

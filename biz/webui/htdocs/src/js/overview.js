@@ -23,7 +23,7 @@ var MATCH_RULES_KEY = 'showOnlyMatchRules';
 var getProperty = util.getProperty;
 var OVERVIEW = [
   'URL',
-  'Final URL',
+  'Upstream URL',
   'Method',
   'Http Version',
   'Status Code',

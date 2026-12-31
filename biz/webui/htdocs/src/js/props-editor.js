@@ -40,18 +40,12 @@ var PropsEditor = React.createClass({
     var shortName = decode(name.substring(0, MAX_NAME_LEN), isHeader);
     var result = { name: shortName };
     if (allowUploadFile && field && field.value != null) {
-      result.value = decode(
-        toString(field.value).substring(0, MAX_VALUE_LEN),
-        isHeader
-      );
+      result.value = decode(toString(field.value).substring(0, MAX_VALUE_LEN));
       result.data = field.data;
       result.size = (field.data && field.data.length) || 0;
       result.type = field.type;
     } else {
-      result.value = decode(
-        toString(field).substring(0, MAX_VALUE_LEN),
-        isHeader
-      );
+      result.value = decode(toString(field).substring(0, MAX_VALUE_LEN));
     }
     return result;
   },

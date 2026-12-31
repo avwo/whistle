@@ -3,6 +3,7 @@ var Dialog = require('./dialog');
 var util = require('./util');
 var ModalHeader = require('./modal-header');
 var ModalFooter = require('./modal-footer');
+var Input = require('./input');
 
 var DEF_RE = /\s+/g;
 var NUM_RE = /(^0+|\D+)/g;
@@ -57,7 +58,7 @@ var Prompt = React.createClass({
       <Dialog ref="dialog" wstyle="w-prompt">
       {title ? <ModalHeader>{title}</ModalHeader> : null}
       <div className="modal-body">
-        <input ref="value" className="form-control" maxLength={props.maxLength || 64}
+        <Input ref="value" className="form-control" maxLength={props.maxLength || 64}
           onChange={self.onChange} value={value} placeholder={props.placeholder || 'Enter new option'} />
       </div>
       <ModalFooter>

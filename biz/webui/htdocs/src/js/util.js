@@ -1,14 +1,15 @@
 var $ = require('jquery');
 var base64JS = require('base64-js');
 var jsBase64 = require('js-base64').Base64;
+var parseJson5 = require('json5').parse;
+var findDOMNode = require('react-dom').findDOMNode;
 var json2 = require('./components/json');
-var isUtf8 = require('./is-utf8');
 var message = require('./message');
 var win = require('./win');
 var storage = require('./storage');
 
 var showError = message.error;
-var globaWin = window;
+var globalWin = window;
 var events = $({});
 var toByteArray = base64JS.toByteArray;
 var fromByteArray = base64JS.fromByteArray;
@@ -21,16 +22,12 @@ var BIG_NUM_RE = /[:\[][\s\n\r]*-?[\d.]{16,}[\s\n\r]*[,\}\]]/;
 var dragCallbacks = {};
 var dragTarget, dragOffset, dragCallback;
 var logTempId = 0;
-var RAW_CRLF_RE = /\\n|\\r/g;
 var LEVELS = ['fatal', 'error', 'warn', 'info', 'debug'];
 var MAX_CURL_BODY = 1024 * 72;
-var search = (globaWin.location.search || '').substring(1);
+var search = (globalWin.location.search || '').substring(1);
 var useCustomEditor = search.indexOf('useCustomEditor') !== -1;
 var JSON_RE = /^\s*(?:\{[\w\W]*\}|\[[\w\W]*\])\s*$/;
 var isJSONText;
-var MAX_SAFE_INTEGER = (Number.MAX_SAFE_INTEGER || '9007199254740991') + '';
-var MIN_SAFE_INTEGER = Math.abs(Number.MIN_SAFE_INTEGER || '9007199254740991') + '';
-var DIG_RE = /^([+-]?)([1-9]\d{0,15})$/;
 var SOURCE_SEP = '# (From ';
 var SOURCE_SEP_LEN = SOURCE_SEP.length;
 var BASE_SERVICE_URL = 'service/';
@@ -50,7 +47,7 @@ exports.CRLF_RE = CRLF_RE;
 exports.EXCEED_TIPS = 'File size not exceed';
 exports.isFunc = isFunc;
 exports.isStr = isStr;
-exports.isElectron = /Electron\//i.test(globaWin.navigator.userAgent);
+exports.isElectron = /Electron\//i.test(globalWin.navigator.userAgent);
 exports.EDITOR_THEMES = [
   'default',
   'neat',
@@ -162,6 +159,9 @@ function removeSpaces(str) {
 exports.removeSpaces = removeSpaces;
 
 exports.focus = function(input) {
+  if (!input.focus) {
+    input = findDOMNode(input);
+  }
   input.focus();
   input.select();
 };
@@ -214,28 +214,8 @@ function trimStr(str) {
 exports.trimStr = trimStr;
 
 exports.notEmpty = function (value) {
-  return /[^\s]/.test(value);
+  return /\S/.test(value);
 };
-
-function isSafeNumStr(str) {
-  if (str == '0') {
-    return true;
-  }
-  var match = DIG_RE.exec(str);
-  if (!match) {
-    return false;
-  }
-  var sign = match[1] === '-';
-  var num = match[2];
-  if (num.length < 16) {
-    return true;
-  }
-  return num <= (sign ? MIN_SAFE_INTEGER : MAX_SAFE_INTEGER);
-}
-
-function replaceCrLf(char) {
-  return char === '\\r' ? '\r' : '\n';
-}
 
 function noop(_) {
   return _;
@@ -279,7 +259,7 @@ exports.getServiceUrl = function (win, path, bridgeApi) {
 
 exports.getQuery = function() {
   if (isStr(search)) {
-    search = parseQueryString(search);
+    search = parseQuery(search);
   }
   return search;
 };
@@ -427,7 +407,7 @@ exports.hideService = function() {
 
 function getSelectedText(x, y) {
   try {
-    var selection = globaWin.getSelection();
+    var selection = globalWin.getSelection();
     for (var i = 0, len = selection.rangeCount; i < len; i++) {
       var range = selection.getRangeAt(i);
       var pos = range.getBoundingClientRect();
@@ -485,11 +465,11 @@ exports.download = function(data, filename) {
   a.style = 'display: none';
   data = isStr(data) ? data : stringify(data);
   var blob = new Blob([data], {type: 'octet/stream'});
-  var url = globaWin.URL.createObjectURL(blob);
+  var url = globalWin.URL.createObjectURL(blob);
   a.href = url;
   a.download = filename || 'data_' + formatDate() + '.txt';
   a.click();
-  globaWin.URL.revokeObjectURL(url);
+  globalWin.URL.revokeObjectURL(url);
   doc.body.removeChild(a);
 };
 
@@ -687,9 +667,7 @@ function getServerIp(modal) {
     if (res.phost && res.phost != ip) {
       ip = res.phost + ', ' + ip;
     }
-    var realEnv = decodeURIComponentSafe(
-      getProperty(res, 'headers.x-whistle-response-for')
-    );
+    var realEnv = decodeURIComponentSafe(getProperty(res, 'headers.x-whistle-response-for'));
     if (realEnv) {
       if (
         realEnv !== ip &&
@@ -926,9 +904,9 @@ exports.ensureVisible = function (elem, container, init) {
   }
 };
 
-function parseQueryString(str, delimiter, seperator, decode, donotAllowRepeat) {
+function parseQuery(str, delimiter, seperator, decode, donotAllowRepeat) {
   var result = {};
-  globaWin.___hasFormData = false;
+  globalWin.___hasFormData = false;
   if (!str || !(str = (str + '').trim())) {
     return result;
   }
@@ -960,13 +938,13 @@ function parseQueryString(str, delimiter, seperator, decode, donotAllowRepeat) {
       } else {
         result[key] = value;
       }
-      globaWin.___hasFormData = true;
+      globalWin.___hasFormData = true;
     }
   });
   return result;
 }
 
-exports.parseQueryString = parseQueryString;
+exports.parseQuery = parseQuery;
 
 function objToStr(obj, rawNames, noEncoding) {
   if (!obj || isStr(obj)) {
@@ -1085,7 +1063,7 @@ exports.getPath = getPath;
 var parseJ = function (str, resolve) {
   var result;
   if (resolve && BIG_NUM_RE.test(str)) {
-    globaWin._$hasBigNumberJson = true;
+    globalWin._$hasBigNumberJson = true;
     result = json2.parse(str);
   } else {
     result = JSON.parse(str);
@@ -1116,94 +1094,8 @@ function parseJSON(str, resolve) {
 
 exports.parseJSON = parseJSON;
 
-function isNum(n) {
-  return typeof n === 'number';
-}
-
-function parseLine(line) {
-  var index = line.indexOf(': ');
-  if (index === -1) {
-    index = line.indexOf(':');
-    if (index === -1) {
-      index = line.indexOf('=');
-    }
-  }
-  var name, value;
-  if (index != -1) {
-    name = line.substring(0, index).trim();
-    value = line.substring(index + 1).trim();
-    if (value) {
-      var fv = value[0];
-      var lv = value[value.length - 1];
-      if (fv === lv) {
-        if (fv === '"' || fv === '\'' || fv === '`') {
-          value = value.slice(1, -1);
-          if (value && fv === '`') {
-            value = value.replace(RAW_CRLF_RE, replaceCrLf);
-          }
-        }
-      } else if (isSafeNumStr(value)) {
-        value = parseInt(value, 10);
-      }
-    }
-  } else {
-    name = line.trim();
-    value = '';
-  }
-  return {
-    name: name,
-    value: value
-  };
-}
-
-function parseLinesJSON(text) {
-  if (!isStr(text) || !(text = text.trim())) {
-    return null;
-  }
-  var result;
-  text.split(/\r\n|\n|\r/).forEach(function(line) {
-    if (!(line = line.trim())) {
-      return;
-    }
-    var obj = parseLine(line);
-    var name = obj.name;
-    var value = obj.value;
-    var isKey = !isArr(name);
-    if (isKey || name.length <= 1) {
-      if (isKey) {
-        result = result || {};
-      } else {
-        name = name[0];
-        result = result || [];
-      }
-      result[name] = value;
-      return;
-    }
-    result = result || (isNum(name[0]) ? [] : {});
-    obj = result;
-    var lastIndex = name.length - 1;
-    name.forEach(function(key, i) {
-      if (i === lastIndex) {
-        obj[key] = value;
-        return;
-      }
-      var next = obj[key];
-      if (!isObj(next)) {
-        next = isNum(name[i + 1]) ? [] : {};
-      }
-      obj[key] = next;
-      obj = next;
-    });
-  });
-  return result || {};
-}
-
-exports.parseJSON2 = function (str) {
-  return parseJSON(str) || parseLinesJSON(str);
-};
-
 function resolveJSON(str, decode) {
-  globaWin._$hasBigNumberJson = false;
+  globalWin._$hasBigNumberJson = false;
   var result = parseJSON(str, true);
   if (result || !str || !decode) {
     return result;
@@ -1215,19 +1107,17 @@ function resolveJSON(str, decode) {
 
 exports.unique = function (arr, reverse) {
   var result = [];
+  var add = function(item) {
+    if (result.indexOf(item) == -1) {
+      result.push(item);
+    }
+  };
   if (reverse) {
     for (var i = arr.length - 1; i >= 0; i--) {
-      var item = arr[i];
-      if (result.indexOf(item) == -1) {
-        result.unshift(item);
-      }
+      add(arr[i]);
     }
   } else {
-    arr.forEach(function (item) {
-      if (result.indexOf(item) == -1) {
-        result.push(item);
-      }
-    });
+    arr.forEach(add);
   }
 
   return result;
@@ -1384,8 +1274,8 @@ exports.getValue = function(item, key) {
 function openEditor(value) {
   if (
     useCustomEditor &&
-    isFunc(globaWin.customWhistleEditor) &&
-    globaWin.customWhistleEditor(value) !== false
+    isFunc(globalWin.customWhistleEditor) &&
+    globalWin.customWhistleEditor(value) !== false
   ) {
     return;
   }
@@ -1410,7 +1300,7 @@ exports.getOpenUrl = function() {
 };
 
 exports.openInNewWin = function(value) {
-  var win = globaWin.open('editor.html');
+  var win = globalWin.open('editor.html');
   win.getValue = function () {
     return value;
   };
@@ -1650,11 +1540,11 @@ function getMenuPosition(e, menuWidth, menuHeight) {
   var top = e.pageY;
   var docElem = document.documentElement;
   var clientWidth = docElem.clientWidth;
-  if (left + menuWidth - globaWin.scrollX >= clientWidth) {
-    left = Math.max(left - menuWidth, globaWin.scrollX + 1);
+  if (left + menuWidth - globalWin.scrollX >= clientWidth) {
+    left = Math.max(left - menuWidth, globalWin.scrollX + 1);
   }
-  if (top + menuHeight - globaWin.scrollY >= docElem.clientHeight - 25) {
-    top = Math.max(top - menuHeight, globaWin.scrollY + 1);
+  if (top + menuHeight - globalWin.scrollY >= docElem.clientHeight - 25) {
+    top = Math.max(top - menuHeight, globalWin.scrollY + 1);
   }
   return { top: top, left: left, marginRight: clientWidth - left };
 }
@@ -1841,17 +1731,11 @@ exports.trimLogList = function (list, overflow, hasKeyword) {
   return list;
 };
 
-var TIME_RE = /\b\d\d?:\d\d?:\d\d?\b/;
 
 function toDateStr(timestamp) {
   var date = new Date(timestamp);
-  var str = date.toLocaleString();
-  if (!TIME_RE.test(str)) {
-    return str;
-  }
-  var time = RegExp['$&'];
-  var ms = date.getTime() % 1000;
-  return str.replace(time, time + '.' + paddingMS(ms));
+  var list = getDateList(date);
+  return list.slice(0, 3).join('-') + ' ' + list.slice(3).join(':');
 }
 
 exports.toDateStr = toDateStr;
@@ -1910,7 +1794,7 @@ exports.triggerListChange = function (name, data) {
   trigger(name + 'Change', data);
   try {
     var onChange =
-      globaWin.parent[
+      globalWin.parent[
         name === 'rules' ? 'onWhistleRulesChange' : 'onWhistleValuesChange'
       ];
     if (isFunc(onChange)) {
@@ -1960,37 +1844,42 @@ function getHexString(arr) {
   return result.join('\n');
 }
 
-var COMP_RE = /%[a-f\d]{2}|./gi;
+var COMP_RE = /%[a-f\d]{2}|[\s\S]/gi;
 var CHECK_COMP_RE = /%[a-f\d]{2}/i;
 var SPACE_RE = /\+/g;
 var gbkDecoder;
-if (globaWin.TextDecoder) {
+var utf8Decoder;
+if (globalWin.TextDecoder) {
   try {
-    gbkDecoder = new TextDecoder('GB18030');
+    gbkDecoder = new TextDecoder('GB18030', { fatal: true });
+  } catch (e) {}
+  try {
+    utf8Decoder = new TextDecoder('utf-8', { fatal: true });
   } catch (e) {}
 }
 
-function decodeURIComponentSafe(str, isUtf8) {
+function decodeURIComponentSafe(str) {
   if (!isStr(str)) {
     return '';
   }
   var result = str.replace(SPACE_RE, ' ');
+  if (str.indexOf('%') === -1) {
+    return result;
+  }
   try {
     return decodeCom(result);
   } catch (e) {}
-  if (!isUtf8 && gbkDecoder && CHECK_COMP_RE.test(result)) {
-    try {
-      var arr = [];
-      result.replace(COMP_RE, function (code) {
-        if (code.length > 1) {
-          arr.push(parseInt(code.substring(1), 16));
-        } else {
-          arr.push(String.fromCharCode(code));
-        }
-      });
-      if (!isUtf8(arr)) {
-        return gbkDecoder.decode(new globaWin.Uint8Array(arr));
+  if (gbkDecoder && CHECK_COMP_RE.test(result)) {
+    var arr = [];
+    result.replace(COMP_RE, function (code) {
+      if (code.length > 1) {
+        arr.push(parseInt(code.substring(1), 16));
+      } else {
+        arr.push(String.fromCharCode(code));
       }
+    });
+    try {
+      return gbkDecoder.decode(new globalWin.Uint8Array(arr));
     } catch (e) {}
   }
   return str;
@@ -2016,13 +1905,21 @@ function base64toBytes(base64) {
 exports.base64Decode = base64Decode;
 
 function decodeBase64(base64) {
+  if (!base64) {
+    return {
+      hex: '',
+      text: ''
+    };
+  }
   var arr = base64toBytes(base64);
   var result = {
     hex: getHexString(arr)
   };
-  if (!isUtf8(arr)) {
+  try {
+    result.text = utf8Decoder && utf8Decoder.decode(arr);
+  } catch (e) {
     try {
-      result.text = gbkDecoder.decode(arr);
+      result.text = gbkDecoder && gbkDecoder.decode(arr);
     } catch (e) {}
   }
   if (!result.text) {
@@ -2061,10 +1958,10 @@ exports.getImgUrl = getImgUrl;
 var BODY_KEY = '$body';
 var HEX_KEY = '$hex';
 var JSON_KEY = '$json';
-if (globaWin.Symbol) {
-  BODY_KEY = globaWin.Symbol.for(BODY_KEY);
-  HEX_KEY = globaWin.Symbol.for(HEX_KEY);
-  JSON_KEY = globaWin.Symbol.for(JSON_KEY);
+if (globalWin.Symbol) {
+  BODY_KEY = globalWin.Symbol.for(BODY_KEY);
+  HEX_KEY = globalWin.Symbol.for(HEX_KEY);
+  JSON_KEY = globalWin.Symbol.for(JSON_KEY);
 }
 
 exports.BODY_KEY = BODY_KEY;
@@ -2072,12 +1969,7 @@ exports.HEX_KEY = HEX_KEY;
 exports.JSON_KEY = JSON_KEY;
 
 function getBase64Hex(base64) {
-  if (base64) {
-    try {
-      return getHexString(base64toBytes(base64));
-    } catch (e) {}
-  }
-  return base64;
+  return base64 && getHexString(base64toBytes(base64));
 }
 
 exports.getBase64Hex = getBase64Hex;
@@ -2125,7 +2017,7 @@ function getJson(data, isReq, decode) {
       ? {
         json: body,
         isJSONText: isJSONText,
-        str: (globaWin._$hasBigNumberJson ? json2 : JSON).stringify(
+        str: (globalWin._$hasBigNumberJson ? json2 : JSON).stringify(
             body,
             null,
             '    '
@@ -2196,18 +2088,18 @@ exports.getPreviewUrl = getPreviewUrl;
 
 exports.openPreview = function (data) {
   var url = getPreviewUrl(data);
-  url && globaWin.open(url);
+  url && globalWin.open(url);
 };
 
 function parseRawJson(str, quite) {
-  try {
-    var json = JSON.parse(str);
-    if (isObj(json)) {
-      return json;
+  if (/^\s*[\[\{]/.test(str)) {
+    try {
+      return parseJson5(str);
+    } catch (e) {
+      !quite && showError(e.message);
     }
-    !quite && showError('Error: invalid JSON format');
-  } catch (e) {
-    !quite && showError('Error: ' + e.message);
+  } else if (!quite) {
+    showError('Invalid JSON format');
   }
 }
 
@@ -2310,7 +2202,7 @@ exports.getHexText = function (text) {
 var curPageName;
 function triggerPageChange(name) {
   try {
-    var onPageChange = globaWin.parent.onWhistlePageChange;
+    var onPageChange = globalWin.parent.onWhistlePageChange;
     if (isFunc(onPageChange) && curPageName !== name) {
       curPageName = name;
       onPageChange(name, location.href);
@@ -2327,7 +2219,7 @@ exports.triggerRulesActiveChange = function (name) {
   }
   curActiveRules = name;
   try {
-    var onChange = globaWin.parent.onWhistleRulesActiveChange;
+    var onChange = globalWin.parent.onWhistleRulesActiveChange;
     if (isFunc(onChange)) {
       onChange(name, location.href);
     }
@@ -2340,7 +2232,7 @@ exports.triggerValuesActiveChange = function (name) {
   }
   curActiveValues = name;
   try {
-    var onChange = globaWin.parent.onWhistleValuesActiveChange;
+    var onChange = globalWin.parent.onWhistleValuesActiveChange;
     if (isFunc(onChange)) {
       onChange(name, location.href);
     }
@@ -2385,7 +2277,7 @@ function readFile(file, callback, type) {
     var result = reader.result;
     try {
       if (!isText) {
-        result = new globaWin.Uint8Array(result);
+        result = new globalWin.Uint8Array(result);
         result = type === 'base64' ? fromByteArray(result) : result;
       }
       execCallback(null, result);
@@ -2583,7 +2475,7 @@ function indexOfList(list, subList, start) {
 function concatByteArray(list1, list2, list3) {
   var len = list1.length;
   var len2 = list2.length;
-  var result = new globaWin.Uint8Array(len + len2 + (list3 ? list3.length : 0));
+  var result = new globalWin.Uint8Array(len + len2 + (list3 ? list3.length : 0));
   result.set(list1);
   result.set(list2, len);
   list3 && result.set(list3, len + len2);
@@ -2617,11 +2509,12 @@ var FILENAME_RE = /filename=(?:"([^"]+)"|([^;]+))/i;
 var TYPE_RE = /^\s*content-type:\s*([^\s]+)/i;
 var CRLF_BUF = strToByteArray('\r\n');
 var EMPTY_BUF = strToByteArray('');
+var CONFIRM_PREFIX = 'Do you confirm the ';
 
 exports.EMPTY_BUF = EMPTY_BUF;
 
-exports.CMF_DEL_MSG = 'Do you confirm the deletion of ';
-exports.CMF_CHG_MSG = 'Do you confirm the changes to ';
+exports.CMF_DEL_MSG = CONFIRM_PREFIX + 'deletion of ';
+exports.CMF_CHG_MSG = CONFIRM_PREFIX + 'changes to ';
 
 function parseMultiHeader(header) {
   try {
@@ -2890,17 +2783,20 @@ function paddingMS(ms) {
   return '00' + ms;
 }
 
-function formatDate(date) {
-  date = date || new Date();
+function getDateList(date) {
   return [
     date.getFullYear(),
     padding(date.getMonth() + 1),
     padding(date.getDate()),
     padding(date.getHours()),
     padding(date.getMinutes()),
-    padding(date.getSeconds()),
-    paddingMS(date.getMilliseconds())
-  ].join('');
+    padding(date.getSeconds())
+  ];
+}
+
+function formatDate(date) {
+  date = date || new Date();
+  return getDateList(date).concat([paddingMS(date.getMilliseconds())]).join('');
 }
 
 exports.formatDate = formatDate;
@@ -2919,7 +2815,7 @@ exports.formatTime = function (time) {
 var EMPTY_OBJ = {};
 
 function parseResCookie(cookie) {
-  cookie = parseQueryString(cookie, /;\s*/, null, null, true);
+  cookie = parseQuery(cookie, /;\s*/, null, null, true);
   var result = {
     httpOnly: false,
     secure: false
@@ -2992,7 +2888,7 @@ function objectToArray(obj, rawNames) {
 }
 
 function stringToArray(str, delimiter) {
-  str = parseQueryString(str, delimiter);
+  str = parseQuery(str, delimiter);
   return objectToArray(str);
 }
 
@@ -3329,9 +3225,12 @@ exports.getPluginIcon = function (plugin, name) {
 };
 
 var IMPORT_URL_RE = /[?&#]data(?:_url|Url)=([^&#]+)(?:&|#|$)/;
-exports.getDataUrl = function() {
-  var result = IMPORT_URL_RE.exec(location.href);
-  return result && decodeURIComponentSafe(result[1]).trim();
+exports.getDataUrl = function(url) {
+  if (!url) {
+    var result = IMPORT_URL_RE.exec(location.href);
+    url = result && result[1];
+  }
+  return notEStr(url) ? decodeURIComponentSafe(url).trim().substring(0, 2560) : '';
 };
 
 function getSimplePluginName(plugin) {
@@ -3505,7 +3404,7 @@ exports.GITHUB_URL = GITHUB_URL;
 exports.openChangeLog = function() {
   var lang = isZh() ? '' : '-en_US';
   var url = GITHUB_URL + '/blob/master/CHANGELOG' + lang + '.md';
-  globaWin.open(url);
+  globalWin.open(url);
 };
 
 exports.UPDATE_URL = getDocUrl('faq.html#update');
@@ -3517,7 +3416,7 @@ exports.shakeElem = function (elem) {
   elem.addClass('w-shake-horizontal');
   setTimeout(function() {
     elem.removeClass('w-shake-horizontal');
-  }, 500);
+  }, 600);
 };
 
 var INVALID_NAME_RE = /[\u001e\u001f\u200e\u200f\u200d\u200c\u202a\u202d\u202e\u202c\u206e\u206f\u206b\u206a\u206d\u206c'<>:"\\/|?*]+/g;

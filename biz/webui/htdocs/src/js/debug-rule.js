@@ -3,7 +3,7 @@ var HelpIcon = require('./help-icon');
 var ruleMixin = require('./rule-mixin');
 var removeSpaces = require('./util').removeSpaces;
 var FormItem = require('./form-item');
-
+var Input = require('./input');
 
 function filterNum(str) {
   return str.replace(/\D+/g, '');
@@ -109,7 +109,7 @@ var DebugRule = React.createClass({
             {renderBox(!disabledWeinre, 'disabledWeinre')}
             Weinre
           </label>
-          <input disabled={disabledWeinre} value={state.weinreId} type="text"
+          <Input disabled={disabledWeinre} value={state.weinreId} type="text"
             className="form-control w-weinre-id" maxLength="32" placeholder="Enter weinre id (optional)" onChange={self.onWeinreIdChange} />
           <HelpIcon title="View the DOM structure of web pages" docsUrl="rules/weinre.html" className="ml-10" />
         </FormItem>
@@ -118,7 +118,7 @@ var DebugRule = React.createClass({
             {renderBox(!disabledLog, 'disabledLog')}
             Log
           </label>
-          <input disabled={disabledLog} value={state.logId} type="text"
+          <Input disabled={disabledLog} value={state.logId} type="text"
             className="form-control w-log-id" maxLength="32" placeholder="Enter log id (optional)" onChange={self.onLogIdChange} />
           <HelpIcon title="View the console output of web pages" docsUrl="rules/log.html" className="ml-10" />
         </FormItem>
@@ -127,7 +127,7 @@ var DebugRule = React.createClass({
             {renderBox(!disabledReqDelay, 'disabledReqDelay')}
             Delay Request
           </label>
-          <input disabled={disabledReqDelay} value={state.reqDelay} type="text"
+          <Input disabled={disabledReqDelay} value={state.reqDelay} type="text"
             className="form-control w-200" maxLength="7" placeholder="Enter request delay (ms)" onChange={self.onReqDelayChange} />
           <span className="ml-5">ms</span>
           <HelpIcon docsUrl="rules/reqDelay.html" className="ml-10" />
@@ -137,7 +137,7 @@ var DebugRule = React.createClass({
             {renderBox(!disabledResDelay, 'disabledResDelay')}
             Delay Response
           </label>
-          <input disabled={disabledResDelay} value={state.resDelay} type="text"
+          <Input disabled={disabledResDelay} value={state.resDelay} type="text"
             className="form-control w-200" maxLength="7" placeholder="Enter response delay (ms)" onChange={self.onResDelayChange} />
           <span className="ml-5">ms</span>
           <HelpIcon docsUrl="rules/resDelay.html" className="ml-10" />
@@ -147,7 +147,7 @@ var DebugRule = React.createClass({
             {renderBox(!disabledReqSpeed, 'disabledReqSpeed')}
             Limit Request Speed
           </label>
-          <input disabled={disabledReqSpeed} value={state.reqSpeed} type="text"
+          <Input disabled={disabledReqSpeed} value={state.reqSpeed} type="text"
             className="form-control w-200" maxLength="7" placeholder="Enter request speed (kb/s)" onChange={self.onReqSpeedChange} />
           <span className="ml-5">kb/s</span>
           <HelpIcon docsUrl="rules/reqSpeed.html" className="ml-10" />
@@ -157,7 +157,7 @@ var DebugRule = React.createClass({
             {renderBox(!disabledResSpeed, 'disabledResSpeed')}
             Limit Response Speed
           </label>
-          <input disabled={disabledResSpeed} value={state.resSpeed} type="text"
+          <Input disabled={disabledResSpeed} value={state.resSpeed} type="text"
             className="form-control w-200" maxLength="7" placeholder="Enter response speed (kb/s)" onChange={self.onResSpeedChange} />
           <span className="ml-5">kb/s</span>
           <HelpIcon docsUrl="rules/resSpeed.html" className="ml-10" />

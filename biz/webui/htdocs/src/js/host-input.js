@@ -1,5 +1,5 @@
 var React = require('react');
-
+var Input = require('./input');
 
 function formatPort(port) {
   return port > 65535 ? '65535' : port;
@@ -53,10 +53,10 @@ var HostInput = React.createClass({
 
     return (
       <div className={'w-host-input ' + (props.className || '')}>
-        <input type="text" className="form-control w-host-input-name" placeholder="Enter IP or Domain"
+        <Input type="text" className="form-control w-host-input-name" placeholder="Enter IP or Domain"
           maxLength="256" value={state.host} onChange={self.onHostChange} disabled={disabled} />
         :
-        <input type="number" className="form-control w-host-input-port" placeholder="Port"
+        <Input type="number" className="form-control w-host-input-port" placeholder="Port"
           maxLength="5" value={state.port} onChange={self.onPortChange} disabled={disabled} />
       </div>
     );

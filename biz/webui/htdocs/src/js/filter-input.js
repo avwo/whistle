@@ -6,6 +6,8 @@ var storage = require('./storage');
 var win = require('./win');
 var Icon = require('./icon');
 var CloseBtn = require('./close-btn');
+var Input = require('./input');
+var findDOMNode = require('react-dom').findDOMNode;
 
 var isFunc = util.isFunc;
 var preventBlur = util.preventBlur;
@@ -74,6 +76,7 @@ var FilterInput = React.createClass({
     var onFilterTypeChange = self.props.onFilterTypeChange;
     if (isFunc(onFilterTypeChange)) {
       onFilterTypeChange(self.state.filterType);
+      util.on('filterImport', self.handleFilterType);
     }
   },
   focus: function() {
@@ -157,7 +160,7 @@ var FilterInput = React.createClass({
     self.setState({ hintList: self.filterHints(self.state.filterText) }, e && function() {
       self.hintElem.scrollTop(1000000000);
     });
-    var top = self.refs.input.getBoundingClientRect().y - 130;
+    var top = findDOMNode(self.refs.input).getBoundingClientRect().y - 130;
     self.refs.hints.style.setProperty('--h-hints', Math.max(Math.min(top, 360), 200) + 'px');
   },
   onFilterKeyDown: function (e) {
@@ -239,7 +242,7 @@ var FilterInput = React.createClass({
     var onChange = self.props.onChange;
     onChange && onChange('');
     var hintList = null;
-    if (document.activeElement === self.refs.input) {
+    if (document.activeElement === findDOMNode(self.refs.input)) {
       hintList = self.filterHints();
     }
     var hasChanged = self.state.filterText;
@@ -248,13 +251,20 @@ var FilterInput = React.createClass({
     });
   },
   handleFilterType: function (e) {
-    var target = e.target;
-    if (target.nodeName !== 'SPAN') {
-      return;
-    }
-    var type = target.textContent;
+    var filterType;
     var self = this;
-    var filterType = type === 'All' ? '' : type;
+    if (e.type === 'filterImport') {
+      filterType = 'Import';
+    } else {
+      var target = e.target;
+      var nodeName = target.nodeName;
+      var isClose = nodeName === 'SPAN';
+      if (!isClose && nodeName !== 'DIV') {
+        return;
+      }
+      filterType = util.attr(target, 'data-type') || 'All';
+      filterType = isClose || filterType === 'All' ? '' : filterType;
+    }
     if (filterType === self.state.filterType) {
       return;
     }
@@ -268,10 +278,14 @@ var FilterInput = React.createClass({
     }
     var className = getActive(!filterType);
     return (
-      <div className="w-type-bar" onClick={this.handleFilterType} onMouseDown={preventBlur}>
-        <span className={className}>All</span>
+      <div ref="filterBar" className="w-type-bar" onClick={this.handleFilterType} onMouseDown={preventBlur}>
+        <div className={className}>All</div>
         {TYPES.map(function (type) {
-          return <span key={type} title={TITLES[type] || type} className={getActive(filterType === type)}>{type}</span>;
+          var isActive = filterType === type;
+          return <div key={type} data-type={type} title={TITLES[type] || type} className={getActive(isActive)}>
+            {type}
+            {isActive ? <Icon title="Show all" name="remove" /> : null}
+          </div>;
         })}
       </div>
     );
@@ -318,7 +332,7 @@ var FilterInput = React.createClass({
           </div>
         ) : null}
         {showTypes ? self.renderTypes() : null}
-        <input
+        <Input
           type="text"
           ref="input"
           value={filterText}
