@@ -43,11 +43,13 @@ var getRawHeaders = dataCenter.getRawHeaders;
 var strfy = util.strfy;
 var toKeys = util.toKeys;
 var hasClosest = util.hasClosest;
+var createObj = util.createObj;
+var getOriginalReqHeaders = util.getOriginalReqHeaders;
 var SEND_CTX_MENU = [
   { name: 'Send Body Via File', action: 'file' },
   { name: 'Replay Times' },
   { name: 'Export' }
-].concat(util.NETWORK_ACTIONS);
+];
 var MAX_FILE_SIZE = 1024 * 1024 * 20;
 var MAX_RES_SIZE = 1024 * 1024 * 3;
 
@@ -78,7 +80,7 @@ function hasReqBody(method, url, headers) {
   if (method === 'CONNECT' || !NO_BODY_METHOD.test(method) || WS_RE.test(url)) {
     return true;
   }
-  return headers && WS_CONNNECT_RE.test(headers) && WS_UPGRADE_RE.test(headers);
+  return isStr(headers) && WS_CONNNECT_RE.test(headers) && WS_UPGRADE_RE.test(headers);
 }
 
 function hexToStr(str) {
@@ -216,7 +218,7 @@ var Composer = React.createClass({
         }
         var state = {
           useH2: activeItem.useH2,
-          headers: headers,
+          headers: getOriginalReqHeaders(activeItem),
           result: activeItem,
           type: getType(headers),
           method: req.method,
@@ -262,8 +264,7 @@ var Composer = React.createClass({
         hasClosest(target, '.w-replay-count') ||
         hasClosest(target, '.w-com-history-btn') ||
         hasClosest(target, '.w-copy-text-with-tips') ||
-        hasClosest(target, '.w-ie-dialog') ||
-        hasClosest(target, '.w-service-dialog'))) {
+        hasClosest(target, '.w-ie-dialog'))) {
         self.hideHistory();
       }
     });
@@ -300,6 +301,7 @@ var Composer = React.createClass({
         });
         return;
       }
+      self.state.loading = 0;
       setTimeout(self.loadHistory, 6000);
     });
   },
@@ -340,7 +342,7 @@ var Composer = React.createClass({
     var req = item.req;
     self.setUrl(item.isHttps ? 'tunnel://' +item.url : item.url);
     findDOMNode(refs.method).value = req.method;
-    findDOMNode(refs.headers).value = util.getOriginalReqHeaders(item, rulesHeaders);
+    findDOMNode(refs.headers).value = getOriginalReqHeaders(item, rulesHeaders);
     var bodyElem = findDOMNode(refs.body);
     if (req.method === 'GET') {
       bodyElem.value = '';
@@ -356,7 +358,7 @@ var Composer = React.createClass({
   },
   parseUploadModal: function(req) {
     var fields = util.parseUploadBody(req);
-    var uploadModal = {};
+    var uploadModal = createObj();
     fields &&
       fields.forEach(function (field) {
         var name = field.name;
@@ -430,8 +432,8 @@ var Composer = React.createClass({
     var result = [];
     var histroyUrls = [];
     var groupList = [];
-    var map = {};
-    var keyMap = {};
+    var map = createObj();
+    var keyMap = createObj();
     var hasSelected;
     var historyData = this.state.historyData;
     var selectedKey = historyData && historyData._selectedKey;
@@ -693,7 +695,7 @@ var Composer = React.createClass({
   },
   updateUploadData: function () {
     var fields = this.refs.uploadBody.getFields();
-    var result = {};
+    var result = createObj();
     var maxLen = MAX_UPLOAD_SIZE;
     var getValue = function(field) {
       if (!field.data || field.data.length > maxLen) {
@@ -863,15 +865,12 @@ var Composer = React.createClass({
       var res = result && result.res;
       if (res) {
         body = util.joinBase64(body, base64);
-        var data = {};
-        toKeys(res).forEach(function(key) {
-          data[key] = res[key];
-        });
+        var data = $.extend({}, res);
         data.base64 = body;
         result.res = data;
         self.setState({});
       }
-      if (body.length > MAX_RES_SIZE) {
+      if (body && body.length > MAX_RES_SIZE) {
         dataCenter.offComposeData(reqId);
       }
     });
@@ -1006,7 +1005,7 @@ var Composer = React.createClass({
       return;
     }
     self._pending = true;
-    dataCenter.getCookies({ domain: host }, function (result, xhr) {
+    dataCenter.getCookies({ domain: host }, function (result) {
       self._pending = false;
       result = (result && result.cookies) || [];
       var maxCount = 30;
@@ -1109,8 +1108,6 @@ var Composer = React.createClass({
       return self.uploadFile();
     case 'Export':
       return self.export();
-    case 'createApiTest':
-      return util.showService('createApiTest');
     }
   },
   uploadFile: function() {
@@ -1141,7 +1138,7 @@ var Composer = React.createClass({
   createRule: function() {
     trigger('showAddRulesDialog', [{ onSave: this.addRule }]);
   },
-  import: function(e) {
+  import: function() {
     trigger('showImportDialog', 'composer');
   },
   copyAsCURL: function() {

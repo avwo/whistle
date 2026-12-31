@@ -171,14 +171,14 @@ CodeMirror.defineMode('rules', function () {
   }
 
   return {
-    token: function (stream, state) {
+    token: function (stream) {
       if (stream.eatSpace()) {
         return null;
       }
 
       var ch = stream.next();
       if (ch == '#') {
-        stream.eatWhile(function (ch) {
+        stream.eatWhile(function () {
           return true;
         });
         return 'comment';
@@ -234,8 +234,6 @@ CodeMirror.defineMode('rules', function () {
             type = 'atom js-cipher js-tls-options' + JS_TYPE;
           } else if (isDelete(str)) {
             type = 'negative js-delete' + JS_TYPE;
-          } else if (isProxy(str)) {
-            type = 'variable-2 js-proxy' + JS_TYPE;
           } else if (isSocks(str)) {
             type = 'variable-2 js-socks' + JS_TYPE;
           } else if (isPac(str)) {

@@ -1,6 +1,5 @@
 var React = require('react');
 var Dialog = require('./dialog');
-var ShareViaUrlBtn = require('./share-via-url-btn');
 var util = require('./util');
 var ModalHeader = require('./modal-header');
 var ModalFooter = require('./modal-footer');
@@ -110,7 +109,6 @@ var ExportDialog = React.createClass({
           />
         </div>
         <ModalFooter>
-          <ShareViaUrlBtn type={state.name} data={state.data} getFilename={self.getInputValue} onComplete={self.onShare} />
           <button
             type="button"
             className="btn btn-primary"

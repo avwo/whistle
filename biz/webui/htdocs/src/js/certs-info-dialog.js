@@ -13,6 +13,7 @@ var ModalFooter = require('./modal-footer');
 
 var MAX_CERT_SIZE = 128 * 1024;
 var toKeys = util.toKeys;
+var createObj = util.createObj;
 
 function getCertName(cert, filename) {
   filename = filename || cert.filename;
@@ -142,8 +143,8 @@ var CertsInfoDialog = React.createClass({
         message.error('Filename must be between 1-128 characters');
         return;
       }
-      certs = certs || {};
-      var pair = certs[name] || {};
+      certs = certs || createObj();
+      var pair = certs[name] || createObj();
       pair[suffix == 'key' ? 'key' : 'cert'] = cert;
       if (suffix !== 'key') {
         pair.type = suffix;
@@ -159,7 +160,7 @@ var CertsInfoDialog = React.createClass({
     toKeys(certs).forEach(function (key) {
       var cert = certs[key];
       if (cert.key && cert.cert) {
-        result = result || {};
+        result = result || createObj();
         result[key] = cert;
       } else if (cert.key) {
         missCerts.push(key + '.[crt/cer/pem]');
@@ -179,7 +180,7 @@ var CertsInfoDialog = React.createClass({
     }
     return result;
   },
-  handleChange: function (e) {
+  handleChange: function () {
     var self = this;
     var input = self.refs.uploadCerts;
     var files = input.files && self.formatFiles(input.files);
@@ -222,9 +223,6 @@ var CertsInfoDialog = React.createClass({
   },
   showUpload: function () {
     this.refs.uploadCerts.click();
-  },
-  showService: function () {
-    util.showService('certs/history');
   },
   render: function () {
     var self = this;
@@ -306,15 +304,6 @@ var CertsInfoDialog = React.createClass({
           </table>
         </div>
         <ModalFooter>
-          {dataCenter.whistleId ? <button
-            type="button"
-            className="btn btn-warning"
-            data-dismiss="modal"
-            onClick={this.showService}
-          >
-            <Icon name="cloud" />
-            Get from Service
-          </button> : null}
           <input
             ref="uploadCerts"
             style={util.HIDE_STYLE}

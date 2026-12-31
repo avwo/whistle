@@ -1,6 +1,6 @@
 var $ = require('jquery');
 var React = require('react');
-var JSONTree = require('./components/react-json-tree')['default'];
+var JSONTree = require('./components/json-tree');
 var ExpandCollapse = require('./expand-collapse');
 var util = require('./util');
 var dataCenter = require('./data-center');
@@ -10,14 +10,19 @@ var storage = require('./storage');
 var BackToBottomBtn = require('./back-to-bottom-btn');
 var LogMixin = require('./log-mixin');
 
-var VIEW_KEY =  window.Symbol ? window.Symbol('view') : 'view';
+var VIEW_KEY = window.Symbol('view');
 var isStr = util.isStr;
 var addEvent = util.on;
 var getHide = util.getHide;
 
 function parseLog(log, expandRoot) {
-  if (log[VIEW_KEY]) {
-    return log[VIEW_KEY];
+  var cache = log[VIEW_KEY];
+  var cacheKey = expandRoot ? '_expanded' : '_collapsed';
+  if (cache && cache[cacheKey]) {
+    return cache[cacheKey];
+  }
+  if (!cache) {
+    cache = log[VIEW_KEY] = {};
   }
   try {
     var logText = [];
@@ -25,7 +30,7 @@ function parseLog(log, expandRoot) {
     var hasNonStr = data.some(function (obj) {
       return !isStr(obj) || obj === 'undefined';
     });
-    log[VIEW_KEY] = data.map(function (data) {
+    cache[cacheKey] = data.map(function (data) {
       if (isStr(data) && data !== 'undefined') {
         data = hasNonStr ? '"' + data + '"' : data;
         logText.push(data);
@@ -53,9 +58,11 @@ function parseLog(log, expandRoot) {
       );
     });
     log[LogMixin.LOG_TEXT_KEY] = logText.join(' ');
-    return log[VIEW_KEY];
+    return cache[cacheKey];
   } catch (e) {}
-  return <ExpandCollapse text={log.text} />;
+  var fallback = <ExpandCollapse text={log.text} />;
+  cache[cacheKey] = fallback;
+  return fallback;
 }
 
 function getLogInfo(log, level) {
@@ -157,7 +164,9 @@ var Console = React.createClass({
     this.setState(options);
   },
   changeExpandRoot: function (e) {
-    this.state.expandRoot = e.target.checked;
+    var expandRoot = e.target.checked;
+    storage.set('expandJsonRoot', expandRoot ? '' : 1);
+    this.setState({ expandRoot: expandRoot });
   },
   render: function () {
     var self = this;

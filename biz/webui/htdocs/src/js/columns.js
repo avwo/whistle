@@ -4,11 +4,12 @@ var dataCenter = require('./data-center');
 var storage = require('./storage');
 var util = require('./util');
 
+var createObj = util.createObj;
 var settings = dataCenter.getNetworkColumns();
 var sortedCols = util.isArr(settings.columns) ? settings.columns : [];
 var pluginColList = dataCenter.getPluginColumns();
-var pluginColsMap = {};
-var appNameMap = {};
+var pluginColsMap = createObj();
+var appNameMap = createObj();
 var attr = util.attr;
 
 function getAppName(appName) {
@@ -226,15 +227,15 @@ function updateColumns(reseted, init) {
 }
 
 function reset(init) {
-  columnsMap = {};
+  columnsMap = createObj();
   if (init) {
     try {
       colWidthData = JSON.parse(storage.get('networkColumnsWidth'));
     } catch (e) {}
-    colWidthData = colWidthData || {};
+    colWidthData = colWidthData || createObj();
   } else {
     buildInCols = null;
-    colWidthData = {};
+    colWidthData = createObj();
   }
   updateColumns(!init, init);
   if (!init) {
@@ -416,7 +417,7 @@ exports.getWidth = function(col) {
 };
 
 util.on('pluginColumnsChange', function() {
-  var map = {};
+  var map = createObj();
   pluginColList = dataCenter.getPluginColumns().map(function(col) {
     map[col.name] = col;
     var oldCol = pluginColsMap[col.name];

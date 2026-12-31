@@ -24,12 +24,12 @@ var addEvent = util.on;
 var preventBlur = util.preventBlur;
 var attr = util.attr;
 var strfy = util.strfy;
+var createObj = util.createObj;
 var globalWin = window;
 var loc = globalWin.location;
 var TIPS_KEY = 'hideEnableHTTPSTips';
 var hideEnableHTTPSTips = loc.href.indexOf(TIPS_KEY + '=1') !== -1 || storage.get(TIPS_KEY);
 var disabledEditor = loc.href.indexOf('disabledEditor=1') !== -1;
-var SERVICE_CTX_MENU = util.SERVICE_CTX;
 var rulesCtxMenuList = [
   {
     name: 'Actions',
@@ -39,7 +39,7 @@ var rulesCtxMenuList = [
       { name: 'Create Rule', action: 'CreateRule' },
       { name: 'Create File', action: 'TempFile' },
       { name: 'Test Rules', action: 'TestRules' }
-    ].concat(SERVICE_CTX_MENU)
+    ]
   },
   { name: 'Enable', action: 'Save' },
   {
@@ -68,7 +68,7 @@ var valuesCtxMenuList = [
       { name: 'Validate JSON', action: 'Validate' },
       { name: 'Format JSON', action: 'Format' },
       { name: 'Inspect JSON', action: 'Inspect' }
-    ].concat(SERVICE_CTX_MENU)
+    ]
   },
   { name: 'Save' },
   {
@@ -154,7 +154,7 @@ function getSuffix(name) {
 var List = React.createClass({
   getInitialState: function() {
     var nodes = util.parseJSON(storage.get(this.getCollapseKey()));
-    var map = {};
+    var map = createObj();
     this.collapseGroups = util.isArr(nodes) ? nodes.filter(function(name) {
       if (isGroupName(name) && name[1] && !map[name]) {
         map[name] = 1;
@@ -293,7 +293,7 @@ var List = React.createClass({
     var self = this;
     activeItem = activeItem || self.props.modal.getActive();
     if (activeItem) {
-      var elem = self.refs[activeItem.name];
+      var elem = self.refs['.' + activeItem.name];
       var con = self.refs.list;
       util.ensureVisible(elem, con, init);
     }
@@ -331,7 +331,7 @@ var List = React.createClass({
     var name = attr(e.target, 'data-group');
     var groups = this.props.modal.groups;
     var group = groups[name];
-    group = groups[name] = group || {};
+    group = groups[name] = group || createObj();
     group.expand = !group.expand;
     this.setState({});
   },
@@ -719,7 +719,7 @@ var List = React.createClass({
         changed = false;
       }
     };
-    list.forEach(function(name, i) {
+    list.forEach(function(name) {
       var item = data[name];
       if (isGroupName(item.name)) {
         setStatus();
@@ -849,7 +849,7 @@ var List = React.createClass({
                 return (
                   <a
                     tabIndex="0"
-                    ref={name}
+                    ref={'.' + name}
                     data-name={i + '_' + name}
                     onDragStart={isDefaultRule ? null : self.onDragStart}
                     onDragEnter={self.onDragEnter}

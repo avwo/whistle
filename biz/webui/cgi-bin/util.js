@@ -25,7 +25,6 @@ exports.getServerInfo = function(req) {
     baseDir = config.baseDirHash;
   }
   var info = {
-    whistleId: config.whistleId,
     hasUpdater: config.hasUpdater,
     pid: PID,
     pInfo: proc,

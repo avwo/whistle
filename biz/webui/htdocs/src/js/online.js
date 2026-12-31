@@ -353,11 +353,7 @@ var Online = React.createClass({
     var self = this;
     self.state.server = server;
     var info = [];
-    var whistleId = escape(server.whistleId);
     var username = escape(server.username);
-    if (whistleId) {
-      info.push('<h5 class="w-whistle-id-option" title="' + whistleId + '"><strong>Whistle ID:</strong> ' + whistleId + '</h5>');
-    }
     if (username) {
       info.push('<h5 class="w-system-host"><strong>Username:</strong> ' + username + '</h5>');
     }
@@ -601,7 +597,6 @@ var Online = React.createClass({
         info.push(name + ': ' + (prefix || '') + value);
       }
     };
-    addInfo('Whistle ID', server.whistleId);
     addInfo('Username', server.username);
     addInfo('Host', server.host);
     addInfo('PID', server.pid);

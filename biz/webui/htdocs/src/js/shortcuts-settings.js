@@ -1,7 +1,6 @@
 var React = require('react');
 var Dialog = require('./dialog');
 var util = require('./util');
-var dataCenter = require('./data-center');
 var ModalHeader = require('./modal-header');
 
 var CMD = util.CMD;
@@ -195,11 +194,6 @@ var SETTINGS = [
         'switchTab',
         CMD + '→',
         TOGGLE
-      ],
-      [
-        'openService',
-        CMD + 'J',
-        'Open service dialog'
       ]
     ]
   }
@@ -241,9 +235,6 @@ var ShortcutsSettings = React.createClass({
               <div>
                 <h5 key={setting.category}>{setting.category}</h5>
                 {setting.list.map(function(item) {
-                  if (!dataCenter.whistleId && item[0] === 'openService') {
-                    return null;
-                  }
                   return <label key={item[0]}>
                     <input type="checkbox" data-name={item[0]} checked={settings[item[0]] !== false} /> <strong>{item[1]} :</strong> {item[2]}
                   </label>;
@@ -253,7 +244,7 @@ var ShortcutsSettings = React.createClass({
           })}
         </div>
       </Dialog>
-  );
+    );
   }
 });
 

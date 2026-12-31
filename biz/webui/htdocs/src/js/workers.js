@@ -1,6 +1,6 @@
 var util = require('./util');
 
-var workers = {};
+var workers = util.createObj();
 var modal;
 var getStr = util.getString;
 var toKeys = util.toKeys;

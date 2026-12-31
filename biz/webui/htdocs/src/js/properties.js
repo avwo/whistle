@@ -5,9 +5,8 @@ var util = require('./util');
 var CopyBtn = require('./copy-btn');
 var ExpandCollapse = require('./expand-collapse');
 var ContextMenu = require('./context-menu');
-var JSONTree = require('./components/react-json-tree')['default'];
+var JSONTree = require('./components/json-tree');
 var EnableHttpsBtn = require('./enable-https-btn');
-var dataCenter = require('./data-center');
 var HelpIcon = require('./help-icon');
 
 var TUNNEL_RE = /^tunnel:\/\//;
@@ -251,8 +250,8 @@ var Properties = React.createClass({
                         }
                         var btnText = info.btnText;
                         var index = btnText.indexOf(':');
-                        var filename = index !== -1 && btnText.substring(0, index) === '# (From File' ? btnText.slice(index + 1, -1).trim() : '';
-                        var noLocate = index === -1 && (!dataCenter.whistleId || (btnText !== '# (From Mock Rules)' && btnText !== '# (From Service Rules)'));
+                        var noLocate = index === -1;
+                        var filename = !noLocate && btnText.substring(0, index) === '# (From File' ? btnText.slice(index + 1, -1).trim() : '';
                         return (
                           <pre>
                             {self.renderValue(info.value)}

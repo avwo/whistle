@@ -5,7 +5,7 @@ var Input = React.createClass({
   componentWillReceiveProps: function(nextProps) {
     var input = this.input;
     var value = nextProps.value || '';
-    if (!this.isComposing && input.value !== value) {
+    if (!this.isComposing && input && input.value !== value) {
       input.value = value;
     }
   },

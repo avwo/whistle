@@ -15,6 +15,7 @@ var Input = require('./input');
 var getInjectValue = util.getInjectValue;
 var getRandomKey = util.getRandomKey;
 var attr = util.attr;
+var createObj = util.createObj;
 var MAX_COUNT = 20;
 var keyIndex = 0;
 var removeSpaces = util.removeSpaces;
@@ -129,7 +130,7 @@ module.exports = {
           if (/^cookie$/i.test(type)) {
             if (!cookies) {
               cookiesKey = getRandomKey('reqCookies_');
-              cookies = {};
+              cookies = createObj();
               rules.push('reqCookies://{' + cookiesKey + '}');
             }
             if (cookies[key] == null) {
@@ -142,7 +143,7 @@ module.exports = {
           if (key) {
             if (!cookies) {
               cookiesKey = getRandomKey('resCookies_');
-              cookies = {};
+              cookies = createObj();
               rules.push('resCookies://{' + cookiesKey + '}');
             }
             var keyName = key.Name || '';
@@ -158,7 +159,7 @@ module.exports = {
         if (key) {
           if (!headers) {
             headersKey = getRandomKey(prefix + 'Headers_');
-            headers = {};
+            headers = createObj();
             rules.push(prefix + 'Headers://{' + headersKey + '}');
           }
           if (headers[type] == null) {

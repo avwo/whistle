@@ -105,7 +105,7 @@ var FiltersRule = React.createClass({
           <HelpIcon className="ml-10" docsUrl="rules/filters.html" />
         </label>
         {
-          filters.map(function(filter, i) {
+          filters.map(function(filter) {
             var type = filter.type;
             var option = getOption(type);
             var keyPlaceholder = option.keyPlaceholder;

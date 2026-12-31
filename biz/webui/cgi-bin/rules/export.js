@@ -8,14 +8,14 @@ module.exports = function(req, res) {
   } catch(e) {
     exportRules = null;
   }
-  var result = {};
+  var result = Object.create(null);
   var list = ['Default'];
   if (!exportRules || exportRules.Default) {
     var defaultRules = rules.getDefault() || '';
     result.Default = defaultRules;
   }
   rules.list().forEach(function(file) {
-    if (!exportRules || exportRules[file.name]) {
+    if (!exportRules || (Object.prototype.hasOwnProperty.call(exportRules, file.name) && exportRules[file.name])) {
       result[file.name] = file.data;
       list.push(file.name);
     }

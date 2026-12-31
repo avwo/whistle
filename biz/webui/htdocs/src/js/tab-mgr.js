@@ -6,7 +6,7 @@ var MAX_IFRAME_COUNT = 6;
 
 var TabMgr = React.createClass({
   getInitialState: function () {
-    this.initedTabs = {};
+    this.initedTabs = util.createObj();
     return {};
   },
   shouldComponentUpdate: util.scu,

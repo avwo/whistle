@@ -334,7 +334,7 @@ var CreateRuleDialog = React.createClass({
           </button>
         </ModalFooter>
       </Dialog>
-      );
+    );
   }
 });
 

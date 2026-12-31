@@ -57,9 +57,6 @@ var ImportDialog = React.createClass({
   hide: function () {
     this.refs.dialog.hide();
   },
-  showService: function () {
-    util.showService(this.state.name + '/history');
-  },
   importRemoteUrl: function (e) {
     if (util.checkSubmit(e)) {
       return;
@@ -155,15 +152,6 @@ var ImportDialog = React.createClass({
             Import cURL
           </button> : null
           }
-          {dataCenter.whistleId ? <button
-            type="button"
-            className="btn btn-warning"
-            data-dismiss="modal"
-            onClick={self.showService}
-          >
-            <Icon name="cloud" />
-            Get from Service
-          </button> : null}
           <button
             type="button"
             className="btn btn-info"

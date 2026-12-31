@@ -14,7 +14,7 @@ var contextMenuList = [
   { name: 'Replay Times' },
   { name: 'Export' },
   { name: 'Edit', icon: 'send' }
-].concat(util.NETWORK_ACTIONS);
+];
 var RULES_KEY = /^\s*x-whistle-rule-value:/mi;
 var curItem;
 var curRaw;
@@ -175,8 +175,6 @@ var HistoryData = React.createClass({
       return props.onReplay(focusItem, action !== 'Replay');
     case 'Edit':
       return props.onEdit(focusItem);
-    case 'createApiTest':
-      return util.showService('createApiTest');
     }
   },
   renderBtn: function (name, onClick) {

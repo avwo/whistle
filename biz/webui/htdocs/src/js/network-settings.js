@@ -319,7 +319,7 @@ var Settings = React.createClass({
       }
     });
   },
-  import: function(e) {
+  import: function() {
     trigger('showImportDialog', 'networkSettings');
   },
   getSettings: function() {

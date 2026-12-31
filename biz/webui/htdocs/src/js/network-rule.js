@@ -85,7 +85,7 @@ var NetworkRule = React.createClass({
             Address
             <HelpIcon docsUrl={'rules/' + proxyName + '.html'} className="ml-10" />
           </label>
-          <div className={'w-form-value' + getHide(!isPac)}><UrlInput enableFile enableService onChange={self.onPacChange} disabled={disabledProxy} /></div>
+          <div className={'w-form-value' + getHide(!isPac)}><UrlInput enableFile onChange={self.onPacChange} disabled={disabledProxy} /></div>
           <HostInput name="proxyAddress" className={'w-form-value' + getHide(isPac)} onChange={onAddrChange} disabled={disabledProxy} />
         </div>
       </div>

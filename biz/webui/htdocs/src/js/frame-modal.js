@@ -82,7 +82,7 @@ proto.filter = function () {
     for (var i = 0, len = list.length; i < len; i++) {
       var key = list[i];
       if (lowerBody == null) {
-        lowerBody = util.getBody(item, true).toLowerCase();
+        lowerBody = util.getLowerSearchBody(item, true);
       }
       var flag = key.regexp ? key.regexp.test(lowerBody) : lowerBody.indexOf(key.keyword) !== -1;
       if (key.not ? !flag : flag) {

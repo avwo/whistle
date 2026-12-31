@@ -12,6 +12,7 @@ var isFunc = util.isFunc;
 var isStr = util.isStr;
 var notEStr = util.notEStr;
 var isArr = util.isArr;
+var createObj = util.createObj;
 var setPos = CodeMirror.Pos.bind(CodeMirror);
 var globalWin = window;
 var loc = globalWin.location;
@@ -27,7 +28,7 @@ var VAL_RE = /^([a-z\d_.-]+:\/\/)?(`)?\{([^\s]*?)(?:\}\1?)?$/i;
 var PROTOCOL_RE = /^([^\s:]+):\/\//;
 var VALUE_RE = /^\s*```/;
 var HINT_TIMEOUT = 120;
-var curHintMap = {};
+var curHintMap = createObj();
 var curHintProto,
   curFocusProto,
   curHintValue,
@@ -165,7 +166,7 @@ function getInlineKeys() {
   }
   if (curRules !== value) {
     curRules = value;
-    var values = {};
+    var values = createObj();
     util.resolveInlineValues(curRules, values);
     curKeys = util.toKeys(values);
     if (!curKeys.length) {
@@ -400,7 +401,7 @@ function getHintText(protoName, text, isVar, isKey) {
 
 function handleRemoteHints(data, editor, plugin, protoName, value, cgi, isVar, curWord) {
   curHintList = [];
-  curHintMap = {};
+  curHintMap = createObj();
   curHintPos = null;
   curHintOffset = 0;
   if (
@@ -722,7 +723,7 @@ CodeMirror.registerHelper('hint', 'rulesHint', function (editor) {
           if (!curHintList.length) {
             return;
           }
-          curHintMap = {};
+          curHintMap = createObj();
           curHintList = curHintList.map(function (item) {
             var hint;
             var text;

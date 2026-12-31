@@ -8,10 +8,10 @@ module.exports = function(req, res) {
   } catch(e) {
     exportValues = null;
   }
-  var result = {};
+  var result = Object.create(null);
   var list = [];
   values.list().forEach(function(file) {
-    if (!exportValues || exportValues[file.name]) {
+    if (!exportValues || (Object.prototype.hasOwnProperty.call(exportValues, file.name) && exportValues[file.name])) {
       result[file.name] = file.data;
       list.push(file.name);
     }

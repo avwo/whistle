@@ -37,7 +37,7 @@ function getPlugin(win) {
   } catch (e) {}
 }
 
-function getBridge(win, api) {
+function getBridge(win) {
   var plugin = getPlugin(win);
   var result = {
     updateUI: function() {
@@ -114,8 +114,6 @@ function getBridge(win, api) {
     uploadCustomCerts: function(data, cb) {
       return dataCenter.uploadCerts(data, cb);
     },
-    showService: util.showService,
-    hideService: util.hideService,
     getInstalledPlugins: function() {
       return dataCenter.getInstalledPlugins();
     },
@@ -158,29 +156,7 @@ function getBridge(win, api) {
       trigger('handleImportValues', data);
     }
   };
-  if (api) {
-    util.toKeys(api).forEach(function (key) {
-      result[key] = api[key];
-    });
-  }
   return result;
 }
 
 module.exports = getBridge;
-
-getBridge.getServiceBridge = function(closeDialog) {
-  var bridgeApi = getBridge(null, {
-    login: function(data, cb) {
-      if (!isStr(data)) {
-        data = util.strfy(data);
-      }
-      dataCenter.login(data, cb);
-    },
-    logout: function(cb) {
-      dataCenter.logout(cb);
-    }
-  });
-  bridgeApi.closeDialog = closeDialog;
-  bridgeApi.installPlugins = dataCenter.installPluginsFromService;
-  return bridgeApi;
-};

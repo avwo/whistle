@@ -22,13 +22,13 @@ var trigger = util.trigger;
 var addEvent = util.on;
 var preventBlur = util.preventBlur;
 var toKeys = util.toKeys;
+var createObj = util.createObj;
 var CMD_RE = /^([\w]{1,12})(\s+-g)?$/;
 var WHISTLE_PLUGIN_RE = /(?:^|[\s,;|])(?:@[\w.~-]+\/)?whistle\.[a-z\d_-]+(?:\@[\w.^~*-]*)?(?:$|[\s,;|])/;
 var PLUGIN_NAME_RE = /^((?:@[\w.~-]+\/)?whistle\.[a-z\d_-]+)(?:\@([\w.^~*-]*))?$/;
 var SPACE_RE = /\s+$/;
 var REGISTRY_RE = /^--registry=https?:\/\/[^/?]/;
 var SEP_RE = /\s*[|,;\s]+\s*/;
-var SELECT_STYLE = {width: 270};
 var globalWin = window;
 var pendingEnable;
 var registryCache;
@@ -203,7 +203,7 @@ var Home = React.createClass({
     addEvent('updateAllPlugins', function () {
       var data = self.props.data || {};
       var plugins = data.plugins || {};
-      var newPlugins = {};
+      var newPlugins = createObj();
       var registry;
       getPluginList(plugins).forEach(function (plugin) {
         if (!plugin || plugin.isProj || !util.compareVersion(plugin.latest, plugin.version)) {
@@ -379,13 +379,7 @@ var Home = React.createClass({
   onShowUpdate: function(e) {
     var self = this;
     var name = $(e.target).attr('data-name');
-    var plugin = self.props.data.plugins[name + ':'];
-    dataCenter.checkPluginUpdates(plugin, function(showService) {
-      if (showService) {
-        return util.showService('/plugins/store?plugin=' + encodeURIComponent(name));
-      }
-      self.showUpdate(plugin);
-    });
+    self.showUpdate(self.props.data.plugins[name + ':']);
   },
   showUpdate: function (plugin) {
     var self = this;
@@ -460,9 +454,6 @@ var Home = React.createClass({
   setUpdateAllBtnState: function () {
     trigger('setUpdateAllBtnState', this.hasNewPlugin);
   },
-  showService: function () {
-    util.showService('/plugins/store');
-  },
   handleLeave: function () {
     this.setState({ copied: false });
   },
@@ -484,7 +475,7 @@ var Home = React.createClass({
     var data = props.data || {};
     var plugins = data.plugins || {};
     var installUrls = [];
-    var disabledPlugins = data.disabledPlugins || {};
+    var disabledPlugins = data.disabledPlugins || createObj();
     var list = getPluginList(plugins, installUrls, disabledPlugins, data.disabledAllPlugins);
     var plugin = state.plugin || {};
     var install = state.install;
@@ -526,7 +517,6 @@ var Home = React.createClass({
     }
 
     var disabledBtn = !WHISTLE_PLUGIN_RE.test(cmdMsg);
-    var selectStyle = dataCenter.whistleId ? SELECT_STYLE : null;
 
     return (
       <div
@@ -759,7 +749,7 @@ var Home = React.createClass({
           <div className="modal-footer">
             {(registryList.length || registry) ? <label className="w-registry-list">
               <strong>--registry=</strong>
-              <select className="form-control" value={registry} onChange={self.onRegistry} style={selectStyle}>
+              <select className="form-control" value={registry} onChange={self.onRegistry}>
                 <option value="">None</option>
                 {
                   registryList.map(function(url) {
@@ -773,21 +763,12 @@ var Home = React.createClass({
               </select>
             </label> : <label className="w-registry-list">
               <strong>--registry=</strong>
-              <select className="form-control" value={registry} onChange={self.onRegistry} style={selectStyle}>
+              <select className="form-control" value={registry} onChange={self.onRegistry}>
                 <option value="">None</option>
                 <option value="+Add">+Add</option>
               </select>
             </label>}
             <DismissBtn />
-            {dataCenter.whistleId ? <button
-              type="button"
-              className="btn btn-warning"
-              data-dismiss="modal"
-              onClick={self.showService}
-            >
-              <Icon name="gift" />
-              Plugins
-            </button> : null}
             <button
               type="button"
               className="btn btn-primary"

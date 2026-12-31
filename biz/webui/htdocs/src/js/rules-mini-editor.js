@@ -39,7 +39,7 @@ var RulesMiniEditor = React.createClass({
           />
           <RulesDialog ref="dialog" onSave={self.onChange} />
         </div>
-      );
+    );
   }
 });
 

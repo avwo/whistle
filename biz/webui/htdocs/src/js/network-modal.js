@@ -19,6 +19,8 @@ var TYPES = ['Img', 'HTML', 'CSS', 'JS', 'JSON'];
 var RAW_TYPES = ['Font', 'Media', 'Wasm'];
 var isStr = util.isStr;
 var getCellValue = util.getCellValue;
+var createObj = util.createObj;
+var getText = util.getText;
 
 function NetworkModal(list) {
   this.list = updateOrder(list);
@@ -131,6 +133,14 @@ function checkKeyword(str, opts) {
     : str.toLowerCase().indexOf(opts.keyword) !== -1;
 }
 
+function checkBodyKeyword(data, isReq, opts) {
+  if (opts.regexp) {
+    var body = util.getSearchableBody(data, isReq);
+    return body ? opts.regexp.test(body) : false;
+  }
+  return util.getLowerSearchBody(data, isReq).indexOf(opts.keyword) !== -1;
+}
+
 function checkUrl(item, opts) {
   if (checkKeyword((item.isHttps ? 'tunnel://' : '') + item.url, opts)) {
     return true;
@@ -147,7 +157,7 @@ function checkData(item, opts) {
   if (len) {
     for (var i = 0; i < len; i++) {
       var value = util.getProperty(item, keys[i]);
-      if (value != null && setNot(checkKeyword(String(value), opts), opts.not)) {
+      if (value != null && setNot(checkKeyword(getText(value), opts), opts.not)) {
         return false;
       }
     }
@@ -192,10 +202,8 @@ function checkItem(item, opts) {
     if (!opts.keyword) {
       return false;
     }
-    var reqBody = util.getBody(req, true);
-    var resBody = util.getBody(res);
     return setNot(
-        !checkKeyword(reqBody, opts) && !checkKeyword(resBody, opts),
+        !checkBodyKeyword(req, true, opts) && !checkBodyKeyword(res, false, opts),
         opts.not
       );
   case 'headers':
@@ -260,13 +268,6 @@ proto.hasUnmarked = function () {
 proto.getList = function () {
   return this._list || this.list;
 };
-
-function toStr(val) {
-  if (val == null) {
-    return '';
-  }
-  return val + '';
-}
 
 function checkFilterType(item, filterType) {
   if (!filterType) {
@@ -355,8 +356,8 @@ proto.filter = function () {
           return column.order == 'asc' ? flag : -flag;
         }
         if (column.key) {
-          prevVal = toStr(prevVal);
-          nextVal = toStr(nextVal);
+          prevVal = getText(prevVal);
+          nextVal = getText(nextVal);
         }
         var result = compare(prevVal, nextVal, column.order, column.name);
         if (result) {
@@ -680,7 +681,7 @@ proto.start = function () {
 
 proto.end = function () {
   var list = this.getList();
-  for (var i = list.length - 1; i >= 0; i++) {
+  for (var i = list.length - 1; i >= 0; i--) {
     var item = list[i];
     if (!item.hide) {
       return item;
@@ -915,7 +916,7 @@ function handleTree(root, list) {
 proto.clearRoot = function () {
   var root = {
     children: [],
-    map: {},
+    map: createObj(),
     list: []
   };
   this.root = root;
@@ -971,7 +972,7 @@ proto.updateTree = function () {
           path: path,
           value: value,
           children: [],
-          map: {}
+          map: createObj()
         };
         if (old) {
           next.expand = old.expand;

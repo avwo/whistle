@@ -33,12 +33,9 @@ var LargeDialog = require('./large-dialog');
 var JSONDialog = require('./json-dialog');
 var IframeDialog = require('./iframe-dialog');
 var win = require('./win');
-var ServiceBtn = require('./service-btn');
-var SaveToServiceBtn = require('./share-via-url-btn');
 var ImportDialog = require('./import-dialog');
 var ExportDialog = require('./export-dialog');
 var HttpsSettings = require('./https-settings');
-var ServiceDialog = require('./service-dialog');
 var Icon = require('./icon');
 var CloseBtn = require('./close-btn');
 var CreateRuleDialog = require('./create-rule');
@@ -108,6 +105,7 @@ var getDataUrl = util.getDataUrl;
 var formatFilename = util.formatFilename;
 var createHover = util.createHover;
 var focus = util.focus;
+var createObj = util.createObj;
 var showError = message.error;
 var showSucc = message.success;
 var GITHUB_URL = util.GITHUB_URL;
@@ -439,6 +437,14 @@ function showCopyFailed() {
   showError('Copy failed');
 }
 
+function setWhistleSettings(settings) {
+  if (settings) {
+    trigger('setNetworkSettings', settings.networkSettings);
+    trigger('setRulesSettings', settings.rulesSettings);
+    trigger('setValuesSettings', settings.valuesSettings);
+  }
+}
+
 var Index = React.createClass({
   getInitialState: function () {
     var self = this;
@@ -466,7 +472,6 @@ var Index = React.createClass({
       drb: server.drb,
       drm: server.drm,
       port: server.port,
-      whistleId: server.whistleId,
       version: modal.version
     };
     if (hideLeftMenu !== false) {
@@ -489,10 +494,10 @@ var Index = React.createClass({
 
     var rulesList = [];
     var rulesOptions = [];
-    var rulesData = {};
+    var rulesData = createObj();
     var valuesList = [];
     var valuesOptions = [];
-    var valuesData = {};
+    var valuesData = createObj();
 
     var rulesTheme = storage.get('rulesTheme') || (rules && rules.theme);
     var valuesTheme = storage.get('valuesTheme') || (values && values.theme);
@@ -675,7 +680,7 @@ var Index = React.createClass({
     return self.updateMenuView(state);
   },
   initPluginTabs: function(state, plugins) {
-    plugins = plugins || {};
+    plugins = plugins || createObj();
     var tabs = state.tabs;
     var activeTabs;
     var activeName;
@@ -686,7 +691,7 @@ var Index = React.createClass({
     if (!isArr(activeTabs)) {
       return;
     }
-    var map = {};
+    var map = createObj();
     toKeys(plugins)
       .forEach(function (name) {
         var plugin = plugins[name];
@@ -752,7 +757,7 @@ var Index = React.createClass({
     }
   },
   createPluginsOptions: function (plugins) {
-    plugins = plugins || {};
+    plugins = plugins || createObj();
     var pluginsOptions = [
       {
         icon: 'th-large',
@@ -790,7 +795,7 @@ var Index = React.createClass({
     var self = this;
     var selectedName = storage.get('activeRules', true);
     var rulesList = [];
-    var rulesData = {};
+    var rulesData = createObj();
     rulesList.push(DEFAULT);
     rulesData.Default = {
       name: DEFAULT,
@@ -819,7 +824,7 @@ var Index = React.createClass({
     var self = this;
     var selectedName = storage.get('activeValues', true);
     var valuesList = [];
-    var valuesData = {};
+    var valuesData = createObj();
     data.list.forEach(function (item) {
       valuesList.push(item.name);
       valuesData[item.name] = {
@@ -982,7 +987,7 @@ var Index = React.createClass({
     clipboard.on('error', showCopyFailed);
     clipboard = new Clipboard('.w-copy-text-with-tips');
     clipboard.on('error', showCopyFailed);
-    clipboard.on('success', function (e) {
+    clipboard.on('success', function () {
       showSucc('Copied clipboard');
     });
     addEvent('showRulesDialog', function(_, data) {
@@ -1295,7 +1300,7 @@ var Index = React.createClass({
     addEvent('networkSettingsImportFile composerImportFile rulesSettingsImportFile valuesSettingsImportFile', function (e, file) {
       handleImportFile(file, util.noop, e.type);
     });
-    addEvent('networkSettingsImportData composerImportData rulesSettingsImportFile valuesSettingsImportFile', function (_, data) {
+    addEvent('networkSettingsImportData composerImportData rulesSettingsImportData valuesSettingsImportData', function (_, data) {
       handleImportData(data);
     });
     addEvent('setRulesSettings', function (_, data) {
@@ -1587,15 +1592,9 @@ var Index = React.createClass({
           self.showSettings();
           return preventBlur(e);
         }
-        var isService = code === 74;
-        if (isService || code === 73) {
+        if (code === 73) {
           if (noModal()) {
-            if (isService) {
-              if (!dataCenter.whistleId || !hasShortcut('openService')) {
-                return;
-              }
-              util.showService(self.state.name);
-            } else if (isNetwork || isRules || isValues) {
+            if (isNetwork || isRules || isValues) {
               if (!hasShortcut(isNetwork ? 'importNetwork' : isRules ? 'importRules' : 'importValues')) {
                 return;
               }
@@ -1626,7 +1625,7 @@ var Index = React.createClass({
       return index > 1 ? url.substring(1, index) : null;
     }
 
-    var isEditor = function (e) {
+    var isEditor = function () {
       var name = self.state.name;
       return name === 'rules' || name === 'values';
     };
@@ -1656,7 +1655,7 @@ var Index = React.createClass({
           elem.addClass('w-is-link');
         }
       })
-      .on('mouseleave', LINK_SELECTOR, function (e) {
+      .on('mouseleave', LINK_SELECTOR, function () {
         $(this).removeClass('w-is-link');
       })
       .on('mousedown', LINK_SELECTOR, function (e) {
@@ -1705,7 +1704,7 @@ var Index = React.createClass({
           if (name) {
             var activeRule = self.state.rules.getActive();
             var rulesText = activeRule && activeRule.value;
-            var values = {};
+            var values = createObj();
             util.resolveInlineValues(rulesText, values);
             if (values[name] == null) {
               return self.showEditorDialog({ name: name });
@@ -1725,10 +1724,7 @@ var Index = React.createClass({
     dataCenter.on('settings', function (data) {
       var state = self.state;
       var server = data.server;
-      var hasChanged = state.whistleId !== server.whistleId;
-      if (hasChanged) {
-        state.whistleId = server.whistleId;
-      }
+      var hasChanged = false;
       var caUrlList = [];
       var caHash = util.getCAHash(server, caUrlList);
       if (caHash !== state.caHash) {
@@ -1933,8 +1929,7 @@ var Index = React.createClass({
       dataCenter.upload.importValues(form, function (data, xhr) {
         if (!data) {
           showSysErr(xhr);
-        }
-        if (data.ec === 0) {
+        } else if (data.ec === 0) {
           self.reloadValues(data);
           showSucc('Values imported successfully');
         } else {
@@ -1983,7 +1978,7 @@ var Index = React.createClass({
 
     dataCenter.getLogIdOptions = function(id) {
       var list = self.getRuleItems(/^log:\/\/(\S+)/);
-      var map = {};
+      var map = createObj();
       list = list.map(function (id) {
         map[id] = true;
         return {
@@ -2085,53 +2080,23 @@ var Index = React.createClass({
         });
       }
     } catch (e) {}
-    handleDataUrl = function(url, filterImport) {
-      self.importSessionsFromUrl(url, filterImport === true);
+    handleDataUrl = function(url, filterImport, isSettings) {
+      self.importSessionsFromUrl(url, filterImport === true, isSettings);
     };
-    handleDataUrl(dataUrl || getDataUrl(), !dataUrl || setFilterImport);
-    var INTERVAL = 6000;
-    var curNetworkSettings;
-    var curRulesSettings;
-    var curValuesSettings;
-    var curWhistleId;
-    var saveSettings = function () {
-      if (!dataCenter.whistleId) {
-        curNetworkSettings = curRulesSettings = curValuesSettings = null;
-        return setTimeout(saveSettings, INTERVAL);
-      }
-      if (curWhistleId !== dataCenter.whistleId) {
-        curNetworkSettings = curRulesSettings = curValuesSettings = null;
-        curWhistleId = dataCenter.whistleId;
-      }
-      var networkSettings = strfy(self.refs.networkSettings.getSettings());
-      var rulesSettings = strfy(self.getRulesSettings());
-      var valuesSettings = strfy(self.getValuesSettings());
-      var data;
-      if (curNetworkSettings !== networkSettings) {
-        data = { networkSettings: networkSettings };
-      }
-      if (curRulesSettings !== rulesSettings) {
-        data = data || {};
-        data.rulesSettings = rulesSettings;
-      }
-      if (curValuesSettings !== valuesSettings) {
-        data = data || {};
-        data.valuesSettings = valuesSettings;
-      }
-      if (!data) {
-        return setTimeout(saveSettings, INTERVAL);
-      }
-      data.type = 'settings';
-      dataCenter.saveToService(data, function (result) {
-        setTimeout(saveSettings, INTERVAL);
-        if (result && result.ec === 0) {
-          curValuesSettings = valuesSettings;
-          curRulesSettings = rulesSettings;
-          curNetworkSettings = networkSettings;
-        }
-      });
+    window.getWhistleSettings = function() {
+      return {
+        networkSettings: self.refs.networkSettings.getSettings(),
+        rulesSettings: self.getRulesSettings(),
+        valuesSettings: self.getValuesSettings()
+      };
     };
-    setTimeout(saveSettings, INTERVAL);
+    window.setWhistleSettings = setWhistleSettings;
+    var curUrl = dataUrl || getDataUrl();
+    if (/^settings:/.test(curUrl)) {
+      handleDataUrl(curUrl.substring(9), false, true);
+    } else {
+      handleDataUrl(curUrl, !dataUrl || setFilterImport);
+    }
   },
   showAddRulesDialog: function(_, data, item) {
     this.refs.addRulesDialog.show(data, item && item.name);
@@ -2347,7 +2312,7 @@ var Index = React.createClass({
     );
     changePageName('network');
   },
-  handleNetwork: function (item, e) {
+  handleNetwork: function (item) {
     var self = this;
     var modal = self.state.network;
     if (item.id == 'removeAll') {
@@ -2422,14 +2387,18 @@ var Index = React.createClass({
       return self.showAndActiveValues({ id: 'exportValues', selectedList: getExportNames(state.values, curItem) });
     }
   },
-  importSessionsFromUrl: function (url, filterImport) {
+  importSessionsFromUrl: function (url, filterImport, isSettings) {
     var self = this;
     url && dataCenter.getRemoteData(url, function (err, data) {
       if (!err && data) {
-        self.showNetwork(null, function() {
-          self.importAnySessions(data);
-          filterImport && trigger('filterImport');
-        });
+        if (isSettings) {
+          setWhistleSettings(data);
+        } else {
+          self.showNetwork(null, function() {
+            self.importAnySessions(data);
+            filterImport && trigger('filterImport');
+          });
+        }
       }
     });
   },
@@ -2439,7 +2408,7 @@ var Index = React.createClass({
   handleImportValues: function(data) {
     this.showKVDialog(data, true);
   },
-  showAndActiveRules: function (item, e) {
+  showAndActiveRules: function (item) {
     var self = this;
     if (self.state.name === 'rules') {
       switch (item.id) {
@@ -2470,7 +2439,7 @@ var Index = React.createClass({
     });
     changePageName('rules');
   },
-  showAndActiveValues: function (item, e) {
+  showAndActiveValues: function (item) {
     var self = this;
     if (self.state.name === 'values' && item.id) {
       switch (item.id) {
@@ -2543,7 +2512,7 @@ var Index = React.createClass({
       hasNewVersion: hasNewVersion
     });
   },
-  showRulesOptions: function (e) {
+  showRulesOptions: function () {
     var self = this;
     var rules = self.state.rules;
     var data = rules.data;
@@ -2566,7 +2535,7 @@ var Index = React.createClass({
     rulesHover.show.call(self);
   },
   hideRulesOptions: rulesHover.hide,
-  showValuesOptions: function (e) {
+  showValuesOptions: function () {
     var self = this;
     var valuesOptions;
     var valuesList = self.state.values.list;
@@ -2680,7 +2649,7 @@ var Index = React.createClass({
     }
     $(e.target).closest('div').addClass('w-menu-wrapper-show');
   },
-  showWeinreOptions: function (e) {
+  showWeinreOptions: function () {
     var self = this;
     var list = self.state.weinreOptions = self.getWeinreFromRules();
     self.state.weinreOptions = util.unique(list).map(function (name) {
@@ -3184,7 +3153,7 @@ var Index = React.createClass({
     if (count > 1) {
       replayReq(list[0], Math.min(count, MAX_REPEAT_TIMES));
     } else {
-      map = {};
+      map = createObj();
       list.slice(0, MAX_REPEAT_TIMES).forEach(function (item) {
         map[item.id] = 1;
         replayReq(item);
@@ -3944,7 +3913,7 @@ var Index = React.createClass({
     var autoValuesLineWrapping = state.autoValuesLineWrapping;
     var rulesOptions = state.rulesOptions;
     var pluginsOptions = state.pluginsOptions;
-    var uncheckedRules = {};
+    var uncheckedRules = createObj();
     var showNetworkOptions = state.showNetworkOptions;
     var showRulesOptions = state.showRulesOptions;
     var showValuesOptions = state.showValuesOptions;
@@ -4026,15 +3995,7 @@ var Index = React.createClass({
     LEFT_BAR_MENUS[3].hide = pluginsMode;
     LEFT_BAR_MENUS[4].hide = rulesOnlyMode;
 
-    var caType = state.caType || 'crt';
     var caHash = state.caHash;
-    var caUrl = 'cgi-bin/rootca';
-    var caShortUrl = 'http://rootca.pro/';
-
-    if (caType !== 'cer') {
-      caUrl += '?type=' + caType;
-      caShortUrl += caType;
-    }
     var hideEditor = self.isHideRules();
     var hideEditorStyle = getHideStyle(hideEditor);
     var hideStyle = util.getHide(hideMenus);
@@ -4305,7 +4266,6 @@ var Index = React.createClass({
             isNetwork={isNetwork}
             hide={isPlugins}
           />
-          <ServiceBtn name={name} />
           <div
             onMouseEnter={self.showWeinreOptions}
             onMouseLeave={self.hideWeinreOptions}
@@ -4684,12 +4644,6 @@ var Index = React.createClass({
             >
               Export All
             </button>
-            <SaveToServiceBtn
-              type="network"
-              disabled={!selectedCount}
-              onComplete={self.hideExportDialog}
-              getFilename={self.getInputValue} data={self.getExportSessions}
-            />
             <button
               type="button"
               onKeyDown={self.exportBySave}
@@ -4854,7 +4808,6 @@ var Index = React.createClass({
         {/* 初始化 EditorDialog 给 Rules 里面的快捷键使用 */}
         <EditorDialog textEditor standalone />
         <EditorDialog ref="editorDialog" />
-        <ServiceDialog />
         <CreateRuleDialog ref="addRulesDialog" />
         <TestRuleDialog ref="testRuleDialog" />
       </div>

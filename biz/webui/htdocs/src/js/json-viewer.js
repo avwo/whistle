@@ -6,7 +6,7 @@ var CopyBtn = require('./copy-btn');
 var ContextMenu = require('./context-menu');
 var Tips = require('./panel-tips');
 var textareaMixin = require('./textarea-mixin');
-var JSONTree = require('./components/react-json-tree')['default'];
+var JSONTree = require('./components/json-tree');
 var util = require('./util');
 
 var MAX_LENGTH = 1024 * 16;
@@ -196,6 +196,7 @@ var JsonViewer = React.createClass({
         <TextView
           className={'fill w-json-viewer-str' + util.getHide(!viewSource)}
           value={value}
+          hide={!viewSource || props.hide}
         />
         <div
           ref="jsonViewer"

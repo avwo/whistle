@@ -19,6 +19,7 @@ var trigger = util.trigger;
 var strfy = util.strfy;
 var isArr = util.isArr;
 var toKeys = util.toKeys;
+var createObj = util.createObj;
 var MAX_FILTER_LEN = 5120;
 var LOCAL_IP = '127.0.0.1';
 var MAX_FRAMES_LENGTH = (exports.MAX_FRAMES_LENGTH = 256);
@@ -35,7 +36,6 @@ var svrLogList = [];
 var setDataCenter = NetworkModal.setDataCenter;
 var networkModal = new NetworkModal(dataList);
 var curServerInfo;
-var curWhistleId;
 var initialDataPromise, initialData, startedLoad;
 var lastPageLogTime = -4;
 var lastSvrLogTime = -2;
@@ -59,8 +59,8 @@ var updateCount = 0;
 var MAX_UPDATE_COUNT = 4;
 var MAX_WAIT_TIME = 1000 * 60 * 3;
 var onlyViewOwnData = storage.get('onlyViewOwnData') == 1;
-var pluginsMap = {};
-var disabledPlugins = {};
+var pluginsMap = createObj();
+var disabledPlugins = createObj();
 var disabledAllPlugins;
 var reqTabList = [];
 var resTabList = [];
@@ -70,8 +70,7 @@ var comTabList = [];
 var pluginColumns = [];
 var webWorkerList = [];
 var reqIndex = 0;
-var composeDataMap = {};
-var rulesMFlag = '';
+var composeDataMap = createObj();
 var DEFAULT_CONF = {
   timeout: TIMEOUT,
   xhrFields: {
@@ -82,7 +81,7 @@ var DEFAULT_CONF = {
 var composerItem;
 var hasUpdater;
 var globalWin = window;
-var HAS_RULES_KEY = globalWin.Symbol ? globalWin.Symbol('hasRules') : '__hasRules';
+var HAS_RULES_KEY = globalWin.Symbol('hasRules');
 var clearedLogs;
 var clearedSvrLogs;
 var CGI_URL = 'cgi-bin/';
@@ -90,7 +89,6 @@ var RULES_URL = CGI_URL + 'rules/';
 var VALUES_URL = CGI_URL + 'values/';
 var PLUGINS_URL = CGI_URL + 'plugins/';
 var CERTS_URL = CGI_URL + 'certs/';
-var SERVICE_URL = CGI_URL + 'service/';
 var SOCKET_URL = CGI_URL + 'socket/';
 var JSON_TYPE = 'application/json';
 var decode = decodeURIComponent;
@@ -100,14 +98,6 @@ exports.HAS_RULES_KEY = HAS_RULES_KEY;
 exports.enabledRulesCount = 0;
 exports.setComposerItem = function(item) {
   composerItem = item;
-};
-
-exports.checkPluginUpdates = function (plugin, callback) {
-  if (!curWhistleId) {
-    return callback();
-  }
-  // TODO: 从服务端检查插件更新
-  callback(true);
 };
 
 exports.clientIp = LOCAL_IP;
@@ -358,7 +348,7 @@ function resolveFilterText(text) {
   return result;
 }
 
-function checkFilterField(str, filter, needDecode) {
+function checkFilterField(str, filter, needDecode, isLower) {
   if (!str) {
     return false;
   }
@@ -374,7 +364,7 @@ function checkFilterField(str, filter, needDecode) {
         }
       } catch (e) {}
     }
-    result = toLowerCase(str).indexOf(filter.keyword) !== -1;
+    result = (isLower ? str : toLowerCase(str)).indexOf(filter.keyword) !== -1;
   }
   return filter.not ? !result : result;
 }
@@ -414,7 +404,14 @@ function checkFilter(item, list) {
       }
       break;
     case 'body':
-      if (checkFilterField(util.getBody(req, true), filter)) {
+      if (
+          checkFilterField(
+            filter.pattern ? util.getSearchableBody(req, true) : util.getLowerSearchBody(req, true),
+            filter,
+            false,
+            !filter.pattern
+          )
+        ) {
         return true;
       }
       break;
@@ -544,23 +541,6 @@ exports.plugins = createCgiObj(
   POST_CONF
 );
 
-exports.installPluginsFromService = function (plugins, registry) {
-  if (!plugins || !curWhistleId) {
-    return;
-  }
-  plugins = isStr(plugins) ? plugins.trim().split(/\s*,\s*/) : (isArr(plugins) ? plugins : []);
-  plugins = plugins.map(function(p) {
-    return p.indexOf('/') === -1 ? curWhistleId + '/' + p : p;
-  }).join();
-  if (!plugins) {
-    return;
-  }
-  exports.plugins.installPlugins({
-    registry: /^https?:\/\/[^/]/.test(registry) ? registry : '',
-    plugins: plugins
-  }, util.showHandlePluginInfo);
-};
-
 exports.rules = createCgiObj(
   {
     disableAllRules: RULES_URL + 'disable-all-rules',
@@ -677,12 +657,6 @@ $.extend(
         contentType: JSON_TYPE
       },
       setDnsOrder: CGI_URL + 'set-dns-order',
-      save: {
-        url: SERVICE_URL + 'save',
-        contentType: JSON_TYPE
-      },
-      login: SERVICE_URL + 'login',
-      logout: SERVICE_URL + 'logout',
       updateClient: CGI_URL + 'update'
     },
     POST_CONF
@@ -781,10 +755,6 @@ exports.getComTabs = function () {
   return comTabList;
 };
 
-exports.getAccount = function() {
-  return account;
-};
-
 function filterComposeData(key) {
   return composeDataMap[key];
 }
@@ -838,66 +808,65 @@ function resetLogInfo(data, hasClearedSvrLogs) {
 
 exports.getInitialData = function (callback) {
   if (!initialDataPromise) {
-    initialDataPromise = $.Deferred();
-
-    var load = function () {
-      cgi.getInitial(function (data) {
-        if (!data) {
-          return setTimeout(load, 1000);
-        }
-        loadComposeData();
-        exports.isCapture = !!data.interceptHttpsConnects;
-        var server = data.server;
-        port = server && server.port;
-        account = server && server.account;
-        updateWhistleId(server);
-        hasUpdater = server && server.hasUpdater;
-        exports.version = server && server.version;
-        exports.isWin = server && server.isWin;
-        updateRulesInfo(data.rules);
-        exports.custom1 = data.custom1;
-        exports.custom2 = data.custom2;
-        exports.custom1Key = data.custom1Key;
-        exports.custom2Key = data.custom2Key;
-        initialData = data;
-        clientId = data.clientId;
-        DEFAULT_CONF.data.clientId = clientId;
-        resetLogInfo(data);
-        if (data.lastDataId) {
-          lastRowId = data.lastDataId;
-        }
-        exports.whistleName = data.wName;
-        exports.account = data.account;
-        exports.disableInstaller = data.disableInstaller;
-        exports.upload = createCgiObj(
-          {
-            importSessions: CGI_URL + 'sessions/import?clientId=' + clientId,
-            importRules: RULES_URL + 'import?clientId=' + clientId,
-            importValues: VALUES_URL + 'import?clientId=' + clientId
-          },
-          $.extend(
+    initialDataPromise = new Promise(function (resolve) {
+      var load = function () {
+        cgi.getInitial(function (data) {
+          if (!data) {
+            return setTimeout(load, 1000);
+          }
+          loadComposeData();
+          exports.isCapture = !!data.interceptHttpsConnects;
+          var server = data.server;
+          port = server && server.port;
+          account = server && server.account;
+          hasUpdater = server && server.hasUpdater;
+          exports.version = server && server.version;
+          exports.isWin = server && server.isWin;
+          updateRulesInfo(data.rules);
+          exports.custom1 = data.custom1;
+          exports.custom2 = data.custom2;
+          exports.custom1Key = data.custom1Key;
+          exports.custom2Key = data.custom2Key;
+          initialData = data;
+          clientId = data.clientId;
+          DEFAULT_CONF.data.clientId = clientId;
+          resetLogInfo(data);
+          if (data.lastDataId) {
+            lastRowId = data.lastDataId;
+          }
+          exports.whistleName = data.wName;
+          exports.account = data.account;
+          exports.disableInstaller = data.disableInstaller;
+          exports.upload = createCgiObj(
             {
-              type: 'post'
+              importSessions: CGI_URL + 'sessions/import?clientId=' + clientId,
+              importRules: RULES_URL + 'import?clientId=' + clientId,
+              importValues: VALUES_URL + 'import?clientId=' + clientId
             },
-            DEFAULT_CONF,
-            {
-              contentType: false,
-              processData: false,
-              timeout: LONG_TIMEOUT
-            }
-          )
-        );
-        initialDataPromise.resolve(data);
-        if (data.clientIp) {
-          exports.clientIp = data.clientIp;
-        }
-        updateCertStatus(data);
-      });
-    };
-    load();
+            $.extend(
+              {
+                type: 'post'
+              },
+              DEFAULT_CONF,
+              {
+                contentType: false,
+                processData: false,
+                timeout: LONG_TIMEOUT
+              }
+            )
+          );
+          resolve(data);
+          if (data.clientIp) {
+            exports.clientIp = data.clientIp;
+          }
+          updateCertStatus(data);
+        });
+      };
+      load();
+    });
   }
 
-  initialDataPromise.done(callback);
+  initialDataPromise.then(callback);
 };
 
 function checkDataChanged(data, mclientName, mtimeName) {
@@ -1014,6 +983,8 @@ function updateItem(item, newItem) {
         data[util.BODY_KEY] = oldData[util.BODY_KEY];
         data[util.HEX_KEY] = oldData[util.HEX_KEY];
         data[util.JSON_KEY] = oldData[util.JSON_KEY];
+        data[util.LOWER_KEY] = oldData[util.LOWER_KEY];
+        data[util.LOWER_BODY_KEY] = oldData[util.LOWER_BODY_KEY];
       }
     }
     item[key] = data;
@@ -1052,6 +1023,7 @@ function getStartSvrLogTime() {
 }
 
 var hiddenTime = Date.now();
+var gettingLogs;
 function startLoadData() {
   if (startedLoad) {
     return;
@@ -1072,7 +1044,6 @@ function startLoadData() {
     }
 
     var startTime = getStartTime();
-    var gettingLogs;
     var pendingIds = [];
     var statusIds = [];
     var tunnelIds = [];
@@ -1128,6 +1099,7 @@ function startLoadData() {
       options.ip = 'self';
     }
     if (!gettingLogs) {
+      gettingLogs = true;
       cgi.getLogs(logOpts, function (data) {
         gettingLogs = false;
         if (!data) {
@@ -1182,7 +1154,6 @@ function startLoadData() {
       port = server && server.port;
       account = server && server.account;
       hasUpdater = server && server.hasUpdater;
-      updateWhistleId(server);
       exports.whistleName = data.wName;
       exports.account = data.account;
       exports.disableInstaller = data.disableInstaller;
@@ -1216,8 +1187,8 @@ function startLoadData() {
       var _workers = [];
       var hasWorkerChanged;
       var curTabList = [];
-      pluginsMap = data.plugins || {};
-      disabledPlugins = data.disabledPlugins || {};
+      pluginsMap = data.plugins || createObj();
+      disabledPlugins = data.disabledPlugins || createObj();
       if (!disabledAllPlugins) {
         toKeys(pluginsMap).forEach(function (name) {
           var pluginName = name.slice(0, -1);
@@ -1422,9 +1393,9 @@ function startLoadData() {
               curHLList.push(item);
               item.highlight = true;
             }
-            if (
+            if (item.fc || (
               (!excludeFilter || !checkFilter(item, excludeFilter)) &&
-              (!includeFilter || checkFilter(item, includeFilter))
+              (!includeFilter || checkFilter(item, includeFilter)))
             ) {
               setReqData(item);
               dataList.push(item);
@@ -1452,7 +1423,7 @@ function getRawHeaders(headers, rawHeaderNames) {
   if (!headers || !rawHeaderNames) {
     return;
   }
-  var rawHeaders = {};
+  var rawHeaders = createObj();
   toKeys(headers).forEach(function (name) {
     rawHeaders[rawHeaderNames[name] || name] = headers[name];
   });
@@ -1975,7 +1946,6 @@ function updateServerInfo(data) {
     curServerInfo.port == data.port &&
     curServerInfo.host == data.host &&
     curServerInfo.pid == data.pid &&
-    curServerInfo.whistleId == data.whistleId &&
     curServerInfo.ipv6Only == data.ipv6Only &&
     sortIps(curServerInfo.ipv4) == sortIps(data.ipv4) &&
     sortIps(curServerInfo.ipv6) == sortIps(data.ipv6)
@@ -2096,7 +2066,7 @@ exports.getInstalledPlugins = function () {
 };
 
 exports.setDisabledPlugins = function(plugins) {
-  disabledPlugins = plugins;
+  disabledPlugins = createObj(plugins);
 };
 
 function getMenus(menuName) {
@@ -2222,23 +2192,6 @@ exports.showLatestClientVersion = function() {
     }
   });
   return true;
-};
-
-function updateWhistleId(server) {
-  curWhistleId = server && server.whistleId;
-  exports.whistleId = curWhistleId;
-  if (curWhistleId && rulesMFlag !== server.rulesMFlag) {
-    rulesMFlag = server.rulesMFlag;
-    trigger('rulesMFlagChanged', rulesMFlag);
-  }
-}
-
-exports.getRulesMFlag = function() {
-  return rulesMFlag || '';
-};
-
-exports.saveToService = function(options, callback) {
-  curWhistleId && exports.save(isStr(options) ? options : strfy(options), callback);
 };
 
 setDataCenter(exports);

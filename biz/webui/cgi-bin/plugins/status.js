@@ -8,7 +8,7 @@ module.exports = function(req, res) {
   res.json({
     disabled: !!properties.get('disabledAllPlugins'),
     list: sortPlugins(plugins).map(function(plugin) {
-      name = plugin.moduleName;
+      var name = plugin.moduleName;
       name = name.substring(name.lastIndexOf('.') + 1);
       return {
         name: name,

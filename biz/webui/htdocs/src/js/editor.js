@@ -35,6 +35,7 @@ var preventAll = util.preventAll;
 var trigger = util.trigger;
 var addEvent = util.on;
 var isCtrl = util.isCtrl;
+var createObj = util.createObj;
 var globalWin = window;
 var INIT_LENGTH = 1024 * 16;
 var GUTTER_STYLE = [
@@ -117,9 +118,9 @@ var Editor = React.createClass({
     var activeItem = modal.getActive();
     var list = modal.list;
     var len = list.length;
-    var map = self._editorHistoryMap || {};
+    var map = self._editorHistoryMap || createObj();
     if (!len) {
-      self._editorHistoryMap = {};
+      self._editorHistoryMap = createObj();
     } else if (len !== self._listLen) {
       util.toKeys(map).forEach(function(key) {
         if (list.indexOf(key) === -1) {

@@ -1,6 +1,8 @@
 var $ = require('jquery');
 var util = require('./util');
 
+var createObj = util.createObj;
+
 function ListModal(list, data) {
   this.reset(list, data, true);
 }
@@ -14,11 +16,11 @@ var toKeys = util.toKeys;
 proto.reset = function (list, data, init) {
   var self = this;
   self.list = util.isArr(list) ? list : [];
-  data = data || {};
-  self.data = {};
-  self.groups = {};
+  data = data || createObj();
+  self.data = createObj();
+  self.groups = createObj();
   self.list.forEach(function (name) {
-    var item = (self.data[name] = data[name] || {});
+    var item = (self.data[name] = data[name] || createObj());
     item.key = item.key || util.getKey();
     item.name = name;
   });
@@ -289,7 +291,7 @@ proto.setActive = function (name, active) {
 };
 
 proto.getActiveObj = function() {
-  var obj = {};
+  var obj = createObj();
   var list = this.list;
   var data = this.data;
   for (var i = 0, len = list.length; i < len; i++) {

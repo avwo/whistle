@@ -9,10 +9,6 @@
   overflow: auto!important;
 }
 
-.w-service-dialog {
-  z-index: var(--z-modal);
-}
-
 .w-editor-win {
   z-index: var(--z-modal-max);
 }

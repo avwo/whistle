@@ -1,7 +1,7 @@
 var React = require('react');
 var util = require('./util');
 
-var REV_TYPES = {};
+var REV_TYPES = util.createObj();
 var TYPES = {
   form: 'application/x-www-form-urlencoded',
   upload: 'multipart/form-data',

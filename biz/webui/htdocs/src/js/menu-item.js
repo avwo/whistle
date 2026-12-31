@@ -22,7 +22,7 @@ var MenuItem = React.createClass({
     var onClick = props.onClick || noop;
     var onClickOption = props.onClickOption || noop;
     var onDoubleClickOption = props.onDoubleClickOption || noop;
-    var checkedOptions = props.checkedOptions || {};
+    var checkedOptions = props.checkedOptions || util.createObj();
     var disabled = props.disabled;
 
     return (

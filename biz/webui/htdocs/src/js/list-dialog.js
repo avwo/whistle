@@ -4,10 +4,8 @@ var util = require('./util');
 var Dialog = require('./dialog');
 var Tabs = require('./tabs');
 var RuleList = require('./rule-list');
-var $ = require('jquery');
 var parseRules = require('./parse-rules');
 var dataCenter = require('./data-center');
-var ShareViaURLBtn = require('./share-via-url-btn');
 var Icon = require('./icon');
 var CloseBtn = require('./close-btn');
 var ModalHeader = require('./modal-header');
@@ -15,11 +13,12 @@ var DismissBtn = require('./dismiss-btn');
 var Input = require('./input');
 
 var TEMP_LINK_RE_G = /(?:^|\s)(?:[\w-]+:\/\/)?<?temp\/([\da-z]{64})(?:\.[\w-]+)?(?:$|\s)>?/mg;
+var createObj = util.createObj;
 
 var ListDialog = React.createClass({
   getInitialState: function () {
     return {
-      checkedItems: {},
+      checkedItems: createObj(),
       checkedRuleList: [],
       ruleListLen: 0,
       filename: '',
@@ -48,14 +47,6 @@ var ListDialog = React.createClass({
     }
     this.setState({ checkedItems: checkedItems });
   },
-  donwload: function(data) {
-    var refs = this.refs;
-    var form = refs.exportData;
-    refs.exportName.value = this.state.filename.trim();
-    refs.data.value = util.strfy(data);
-    form.submit();
-    this.setState({ filename: '' });
-  },
   filterFilename: function (e) {
     this.setState({ filename: util.formatFilename(e.target.value) });
   },
@@ -65,24 +56,31 @@ var ListDialog = React.createClass({
   getRuleList: function (cb) {
     var self = this;
     var rulesModal = self.state.rulesModal;
-    var allValues = {};
+    var allValues = createObj();
     var checkedList = self.state.checkedRuleList;
-    var allList = [];
+    var allList = createObj();
+    var addValues = function(values) {
+      Object.keys(values).forEach(function(key) {
+        if (allValues[key] === undefined && values[key] !== undefined) {
+          allValues[key] = values[key];
+        }
+      });
+    };
     rulesModal.list.forEach(function(item, i) {
       if (i && item.checked) {
-        allValues = $.extend({}, item.rawValues, allValues);
+        addValues(item.rawValues);
       }
       item.rules.forEach(function(rule) {
-        allList.push(rule.join(' '));
+        allList[rule.join(' ')] = true;
       });
     });
     var defaultItem = rulesModal.list[0];
     if (defaultItem && defaultItem.checked) {
-      allValues = $.extend({}, defaultItem.rawValues, allValues);
+      addValues(defaultItem.rawValues);
     }
 
     var rules = checkedList.filter(function(line) {
-      return allList.indexOf(line) !== -1;
+      return allList[line];
     }).join('\n');
     var values = [];
     var files = [];
@@ -121,11 +119,6 @@ var ListDialog = React.createClass({
       execCb();
     }
   },
-  exportRuleList: function () {
-    this.getRuleList(function (data, filename) {
-      util.download(data, filename);
-    });
-  },
   isRuleList: function () {
     return this.state.tabs[1].active;
   },
@@ -134,11 +127,19 @@ var ListDialog = React.createClass({
       return;
     }
     var self = this;
-    self.refs.dialog.hide();
+    var refs = self.refs;
+    refs.dialog.hide();
     if (self.isRuleList()) {
-      return self.exportRuleList();
+      return self.getRuleList(function (data, filename) {
+        util.download(data, filename);
+      });
     }
-    self.donwload(self.state.checkedItems);
+    var data = self.state.checkedItems;
+    var form = refs.exportData;
+    refs.exportName.value = self.state.filename.trim();
+    refs.data.value = util.strfy(data);
+    form.submit();
+    self.setState({ filename: '' });
   },
   getExportData: function(cb) {
     var self = this;
@@ -147,14 +148,6 @@ var ListDialog = React.createClass({
     } else {
       cb(self.state.checkedItems);
     }
-  },
-  getAllItems: function () {
-    var list = this.props.list || [];
-    var result = {};
-    list.forEach(function (name) {
-      result[name] = 1;
-    });
-    return result;
   },
   show: function (selectedList) {
     var self = this;
@@ -167,7 +160,7 @@ var ListDialog = React.createClass({
       if (selectedList && util.isStr(selectedList)) {
         selectedList = [selectedList];
       }
-      var checkedItems = {};
+      var checkedItems = createObj();
       if (util.isArr(selectedList)) {
         selectedList.forEach(function(name) {
           if (list.indexOf(name) !== -1) {
@@ -183,11 +176,11 @@ var ListDialog = React.createClass({
 
     if (rulesModal) {
       var ruleListLen = 0;
-      var map = {};
+      var map = createObj();
       var modal = self.state.rulesModal;
       list = rulesModal.list.map(function(name) {
         var item = rulesModal.get(name);
-        var data = parseRules(item.value) || { rules: [], values: {}, rawValues: {} };
+        var data = parseRules(item.value) || { rules: [], values: createObj(), rawValues: createObj() };
         var oldData = modal && modal.map[name];
         data.name = name;
         data.checked = oldData && oldData.checked;
@@ -227,7 +220,7 @@ var ListDialog = React.createClass({
     if (!list || !list.length) {
       return;
     }
-    var checkedItems = {};
+    var checkedItems = createObj();
     if (e.target.checked) {
       list.forEach(function (name) {
         checkedItems[name] = 1;
@@ -322,9 +315,6 @@ var ListDialog = React.createClass({
           Select all
         </label>}
           <DismissBtn />
-          {onConfirm ? null : <ShareViaURLBtn getFilename={self.getInputValue} disabled={!selectedCount}
-            type={self.isRuleList() ? 'mock' : props.name}
-            getData={self.getExportData} onComplete={self.onShare} />}
           <button
             type="button"
             className="btn btn-primary"

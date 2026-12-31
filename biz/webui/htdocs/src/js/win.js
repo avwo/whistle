@@ -3,6 +3,8 @@ var $ = require('jquery');
 var alertDialog;
 var confirmDialog;
 var handleConfirm;
+var confirmQueue = [];
+var confirmActive;
 
 var DISSMISS_BTN = '<button type="button" class="btn btn-default" data-dismiss="modal">Close</button>';
 
@@ -42,25 +44,37 @@ function createConfirm() {
         '<button type="button" class="btn btn-primary w-win-confirm" data-dismiss="modal">Confirm</button>';
     confirmDialog = $(wrapDialog('<pre></pre>', footer));
     confirmDialog.on('click', '.w-win-cancel', function () {
-      if (isFunc(handleConfirm)) {
-        handleConfirm(false);
-      }
-      handleConfirm = null;
+      resolveConfirm(false);
     });
     confirmDialog.on('click', '.w-win-delete-all', function () {
-      if (isFunc(handleConfirm)) {
-        handleConfirm(2);
-      }
-      handleConfirm = null;
+      resolveConfirm(2);
     });
     confirmDialog.on('click', '.w-win-confirm', function () {
-      if (isFunc(handleConfirm)) {
-        handleConfirm(1);
+      resolveConfirm(1);
+    });
+    confirmDialog.on('hidden.bs.modal', function (e) {
+      if (e.target !== confirmDialog[0]) {
+        return;
       }
       handleConfirm = null;
+      confirmActive = false;
+      showConfirm();
     });
   }
   return confirmDialog;
+}
+
+function resolveConfirm(result) {
+  var callback = handleConfirm;
+  handleConfirm = null;
+  if (isFunc(callback)) {
+    try {
+      callback(result);
+    } catch (err) {
+      confirmDialog.modal('hide');
+      throw err;
+    }
+  }
 }
 
 function mockAlert(msg, copyText, btnText, className) {
@@ -77,20 +91,27 @@ function mockAlert(msg, copyText, btnText, className) {
   }
 }
 
-function mockConfirm(msg, cb, removeAllBtn, flag) {
-  createConfirm();
-  if (confirmDialog.is(':visible')) {
+function showConfirm() {
+  if (confirmActive || !confirmQueue.length) {
     return;
   }
-  confirmDialog.find('.w-win-delete-all')[removeAllBtn ? 'show' : 'hide']();
-  handleConfirm = cb;
-  confirmDialog.find('pre').text(msg);
-  confirmDialog.modal('show');
-  if (flag) {
-    confirmDialog.attr('data-confirm-flag', flag);
+  var item = confirmQueue.shift();
+  confirmActive = true;
+  confirmDialog.find('.w-win-delete-all')[item.removeAllBtn ? 'show' : 'hide']();
+  handleConfirm = item.cb;
+  confirmDialog.find('pre').text(item.msg);
+  if (item.flag) {
+    confirmDialog.attr('data-confirm-flag', item.flag);
   } else {
     confirmDialog.removeAttr('data-confirm-flag');
   }
+  confirmDialog.modal('show');
+}
+
+function mockConfirm(msg, cb, removeAllBtn, flag) {
+  createConfirm();
+  confirmQueue.push({ msg: msg, cb: cb, removeAllBtn: removeAllBtn, flag: flag });
+  showConfirm();
 }
 
 exports.alert = mockAlert;

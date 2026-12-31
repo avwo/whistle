@@ -1,7 +1,7 @@
 var $ = require('jquery');
 var base64JS = require('base64-js');
 var jsBase64 = require('js-base64').Base64;
-var parseJson5 = require('json5').parse;
+var parseJson5 = require('json5/lib/parse');
 var findDOMNode = require('react-dom').findDOMNode;
 var json2 = require('./components/json');
 var message = require('./message');
@@ -30,7 +30,6 @@ var JSON_RE = /^\s*(?:\{[\w\W]*\}|\[[\w\W]*\])\s*$/;
 var isJSONText;
 var SOURCE_SEP = '# (From ';
 var SOURCE_SEP_LEN = SOURCE_SEP.length;
-var BASE_SERVICE_URL = 'service/';
 var isFunc = win.isFunc;
 var isStr = win.isStr;
 var trigger = events.trigger.bind(events);
@@ -124,19 +123,33 @@ exports.METHODS = [
   'VERSION-CONTROL'
 ];
 
-var SERVICE_CTX = [
-  { name: 'Share via URL', action: 'shareViaUrl', hide: true },
-  { name: 'Show Service', action: 'showService', hide: true }
-];
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
 
-exports.SERVICE_CTX = SERVICE_CTX;
+function createObj(obj, result) {
+  result = result || Object.create(null);
+  if (obj) {
+    for (var key in obj) {
+      // 不用 Object.keys(obj) 直接用 for in 循环
+      if (hasOwn(obj, key)) {
+        result[key] = obj[key];
+      }
+    }
+  }
+  return result;
+}
 
-exports.NETWORK_ACTIONS = [
-  { name: 'Create API Test', action: 'createApiTest', hide: true }
-].concat(SERVICE_CTX);
+exports.createObj = createObj;
 
 function toKeys(obj) {
-  return Object.keys(obj);
+  var keys = [];
+  for (var key in obj) {
+    if (hasOwn(obj, key)) {
+      keys.push(key);
+    }
+  }
+  return keys;
 }
 
 exports.toKeys = toKeys;
@@ -222,40 +235,6 @@ function noop(_) {
 }
 
 exports.noop = noop;
-
-function formatPath(path) {
-  if (!path) {
-    return '/';
-  }
-  return path[0] === '/' ? path : '/' + path;
-}
-
-function getServiceApi(win, bridgeApi) {
-  if (!win || !bridgeApi) {
-    return;
-  }
-  try {
-    var serviceApi = win.__whistleServiceApi;
-    if (!serviceApi && isFunc(win.getServiceApiForWhistle)) {
-      serviceApi = win.getServiceApiForWhistle(bridgeApi) || {};
-      win.__whistleServiceApi = serviceApi;
-    }
-  } catch (e) {}
-  return serviceApi;
-}
-
-exports.getServiceApi = getServiceApi;
-
-exports.getServiceUrl = function (win, path, bridgeApi) {
-  var serviceApi = getServiceApi(win, bridgeApi);
-  var complete = serviceApi;
-  if (!serviceApi) {
-    try {
-      complete = win.location.href.indexOf(BASE_SERVICE_URL) !== -1 && win.document.readyState === 'complete';
-    } catch (e) {}
-  }
-  return !path && serviceApi ? null : BASE_SERVICE_URL + (complete && !serviceApi ? '?t=' + Date.now() : '') + '#' + formatPath(path);
-};
 
 exports.getQuery = function() {
   if (isStr(search)) {
@@ -388,22 +367,6 @@ exports.preventDefault = function(e) {
 };
 
 exports.preventBlur = preventBlur;
-
-function showService(path, delay) {
-  if (delay) {
-    setTimeout(function() {
-      trigger('showService', path);
-    }, 100);
-  } else {
-    trigger('showService', path);
-  }
-}
-exports.showService = showService;
-
-exports.hideService = function() {
-  trigger('hideService');
-};
-
 
 function getSelectedText(x, y) {
   try {
@@ -604,23 +567,7 @@ function addDragEvent(selector, callback) {
   }
 }
 
-function removeDragEvent(selector, callback) {
-  var callbacks = dragCallbacks[selector];
-  if (!callbacks) {
-    return;
-  }
-  if (isFunc(callback)) {
-    var index = $.inArray(callback, callbacks);
-    if (index != -1) {
-      callbacks.splice(index, 1);
-    }
-    return;
-  }
-  delete dragCallbacks[selector];
-}
-
 exports.addDragEvent = addDragEvent;
-exports.removeDragEvent = removeDragEvent;
 
 var keyIndex = 1;
 
@@ -694,9 +641,11 @@ function getServerIp(modal) {
 exports.getCellValue = function(item, col, name) {
   name = name || col.name;
   if (name === 'hostIp') {
-    return getServerIp(item);
+    name = getServerIp(item);
+  } else {
+    name = col.key ? getProperty(item, col.key) : item[name];
   }
-  return col.key ? getProperty(item, col.key) : item[name];
+  return getText(name);
 };
 
 exports.getServerIp = getServerIp;
@@ -758,18 +707,6 @@ function getRawType(type) {
 
 exports.getRawType = getRawType;
 
-exports.getExtension = function (headers) {
-  var suffix = getContentType(headers);
-  if (suffix !== 'IMG') {
-    return suffix
-      ? '.' + (suffix === 'TEXT' ? 'txt' : suffix.toLowerCase())
-      : '';
-  }
-  var type = getRawType(headers);
-  type = type.substring(type.indexOf('/') + 1).toLowerCase();
-  return /\w+/.test(type) ? '.' + RegExp['$&'] : '';
-};
-
 function getContentType(type) {
   type = getRawType(type);
   if (type) {
@@ -824,19 +761,6 @@ function getHost(url) {
   }
   return url;
 }
-
-var HEAD_RE = /^head$/i;
-exports.hasBody = function hasBody(res, req) {
-  if (req && HEAD_RE.test(req.method)) {
-    return false;
-  }
-  var statusCode = res.statusCode;
-  return !(
-    statusCode == 204 ||
-    (statusCode >= 300 && statusCode < 400) ||
-    (100 <= statusCode && statusCode <= 199)
-  );
-};
 
 exports.getHostname = function getHostname(url) {
   url = getHost(url);
@@ -956,7 +880,7 @@ function objToStr(obj, rawNames, noEncoding) {
   return keys
     .map(function (key) {
       var value = obj[key];
-      key = (rawNames && rawNames[key]) || key;
+      key = (rawNames && hasOwn(rawNames, key) && rawNames[key]) || key;
       if (!isArr(value)) {
         return key + ': ' + value;
       }
@@ -1029,7 +953,7 @@ function getContentEncoding(headers) {
 
 exports.getOriginalReqHeaders = function (item, rulesHeaders) {
   var req = item.req;
-  var headers = $.extend({}, req.headers, rulesHeaders || item.rulesHeaders, true);
+  var headers = createObj(rulesHeaders || item.rulesHeaders, createObj(req.headers));
   if (item.clientId && !headers['x-whistle-client-id']) {
     headers['x-whistle-client-id'] = item.clientId;
   }
@@ -1057,8 +981,6 @@ function getPath(url) {
   var index = url.indexOf('/');
   return index == -1 ? '/' : url.substring(index);
 }
-
-exports.getPath = getPath;
 
 var parseJ = function (str, resolve) {
   var result;
@@ -1265,10 +1187,7 @@ exports.getValue = function(item, key) {
   } else {
     value = item[key[0]];
   }
-  if (value == null) {
-    return '';
-  }
-  return String(value);
+  return getText(value);
 };
 
 function openEditor(value) {
@@ -1612,8 +1531,8 @@ exports.asCURL = function (item) {
 };
 
 function parseHeadersFromHar(list) {
-  var headers = {};
-  var rawHeaderNames = {};
+  var headers = createObj();
+  var rawHeaderNames = createObj();
   if (isArr(list)) {
     list.forEach(function (header) {
       var name = header.name;
@@ -1752,7 +1671,7 @@ exports.filterLogList = function (list, keyword, init) {
   var result;
   var addLog;
   if (init) {
-    map = {};
+    map = createObj();
     result = [];
     addLog = function(log) {
       if (!map[log.id]) {
@@ -1904,6 +1823,33 @@ function base64toBytes(base64) {
 
 exports.base64Decode = base64Decode;
 
+function bytesToText(arr, base64) {
+  var text;
+  try {
+    text = utf8Decoder && utf8Decoder.decode(arr);
+  } catch (e) {
+    try {
+      text = gbkDecoder && gbkDecoder.decode(arr);
+    } catch (e) {}
+  }
+  if (!text) {
+    try {
+      text = base64Decode(base64);
+    } catch (e) {
+      text = base64;
+    }
+  }
+  return text;
+}
+
+function decodeBase64Text(base64) {
+  return base64 ? bytesToText(base64toBytes(base64), base64) : '';
+}
+
+function decodeBase64Hex(base64) {
+  return base64 ? getHexString(base64toBytes(base64)) : '';
+}
+
 function decodeBase64(base64) {
   if (!base64) {
     return {
@@ -1912,24 +1858,10 @@ function decodeBase64(base64) {
     };
   }
   var arr = base64toBytes(base64);
-  var result = {
-    hex: getHexString(arr)
+  return {
+    hex: getHexString(arr),
+    text: bytesToText(arr, base64)
   };
-  try {
-    result.text = utf8Decoder && utf8Decoder.decode(arr);
-  } catch (e) {
-    try {
-      result.text = gbkDecoder && gbkDecoder.decode(arr);
-    } catch (e) {}
-  }
-  if (!result.text) {
-    try {
-      result.text = base64Decode(base64);
-    } catch (e) {
-      result.text = base64;
-    }
-  }
-  return result;
 }
 
 exports.decodeBase64 = decodeBase64;
@@ -1955,18 +1887,17 @@ function getImgUrl(item) {
 
 exports.getImgUrl = getImgUrl;
 
-var BODY_KEY = '$body';
-var HEX_KEY = '$hex';
-var JSON_KEY = '$json';
-if (globalWin.Symbol) {
-  BODY_KEY = globalWin.Symbol.for(BODY_KEY);
-  HEX_KEY = globalWin.Symbol.for(HEX_KEY);
-  JSON_KEY = globalWin.Symbol.for(JSON_KEY);
-}
+var BODY_KEY = globalWin.Symbol.for('$body');
+var HEX_KEY = globalWin.Symbol.for('$hex');
+var JSON_KEY = globalWin.Symbol.for('$json');
+var LOWER_KEY = globalWin.Symbol.for('$lower');
+var LOWER_BODY_KEY = globalWin.Symbol.for('$lowerBody');
 
 exports.BODY_KEY = BODY_KEY;
 exports.HEX_KEY = HEX_KEY;
 exports.JSON_KEY = JSON_KEY;
+exports.LOWER_KEY = LOWER_KEY;
+exports.LOWER_BODY_KEY = LOWER_BODY_KEY;
 
 function getBase64Hex(base64) {
   return base64 && getHexString(base64toBytes(base64));
@@ -1974,25 +1905,20 @@ function getBase64Hex(base64) {
 
 exports.getBase64Hex = getBase64Hex;
 
-function getClosedMsg(data) {
-  return 'Closed' + (data.code ? ' (' + data.code + ')' : '');
-}
-
-function initData(data, isReq) {
-  if (data[BODY_KEY] && data[HEX_KEY]) {
+function initBody(data) {
+  if (data[BODY_KEY] != null) {
     return;
   }
   if (!data.base64) {
     var body = data.body || data.text;
     if (data.closed || data.err) {
-      body = String(data.err || getClosedMsg(data));
+      body = data.err ? String(data.err) : 'Closed' + (data.code ? ' (' + data.code + ')' : '');
     }
     if (body) {
       try {
         body = String(body);
         data.base64 = base64Encode(body);
         data[BODY_KEY] = body;
-        data[HEX_KEY] = getBase64Hex(data.base64);
       } catch (e) {
       } finally {
         delete data.body;
@@ -2004,9 +1930,10 @@ function initData(data, isReq) {
       return;
     }
   }
-  var result = decodeBase64(data.base64);
-  data[BODY_KEY] = result.text;
-  data[HEX_KEY] = result.hex;
+  if (data._hasError) {
+    return;
+  }
+  data[BODY_KEY] = decodeBase64Text(data.base64);
 }
 
 function getJson(data, isReq, decode) {
@@ -2017,11 +1944,7 @@ function getJson(data, isReq, decode) {
       ? {
         json: body,
         isJSONText: isJSONText,
-        str: (globalWin._$hasBigNumberJson ? json2 : JSON).stringify(
-            body,
-            null,
-            '    '
-          )
+        str: (globalWin._$hasBigNumberJson ? json2 : JSON).stringify(body, null, 4)
       }
       : '';
   }
@@ -2036,13 +1959,73 @@ exports.getJsonStr = function(data, isReq, decode) {
 };
 
 function getBody(data, isReq) {
-  initData(data, isReq);
+  initBody(data, isReq);
   return data[BODY_KEY] || '';
 }
 exports.getBody = getBody;
 
+function getLowerBody(data, isReq) {
+  var body = getBody(data, isReq);
+  if (data[LOWER_BODY_KEY] !== body || data[LOWER_KEY] == null) {
+    data[LOWER_BODY_KEY] = body;
+    data[LOWER_KEY] = body.toLowerCase();
+  }
+  return data[LOWER_KEY];
+}
+exports.getLowerBody = getLowerBody;
+
+var MAX_SEARCH_BODY_SIZE = 1024 * 1024;
+var MAX_SEARCH_BASE64_LEN = Math.ceil(MAX_SEARCH_BODY_SIZE / 3) * 4;
+var BINARY_TYPE_RE = /^(?:image|audio|video|font)\/|^application\/(?:octet-stream|pdf|zip|x-zip-compressed|gzip|x-gzip|wasm|protobuf|x-protobuf|grpc)/i;
+
+function isTextBody(data) {
+  if (!data) {
+    return false;
+  }
+  if (data.opcode === 2) {
+    return false;
+  }
+  var headers = data.headers;
+  var type = headers && getRawType(headers);
+  if (!type) {
+    return true;
+  }
+  var contentType = getContentType(type);
+  if (contentType) {
+    return contentType !== 'IMG';
+  }
+  return !BINARY_TYPE_RE.test(type);
+}
+
+function isSearchableBody(data) {
+  if (!isTextBody(data)) {
+    return false;
+  }
+  if (data.base64) {
+    return data.base64.length <= MAX_SEARCH_BASE64_LEN;
+  }
+  var body = data.body || data.text;
+  return !body || body.length <= MAX_SEARCH_BODY_SIZE;
+}
+exports.isSearchableBody = isSearchableBody;
+
+function getSearchableBody(data, isReq) {
+  return isSearchableBody(data) ? getBody(data, isReq) : '';
+}
+exports.getSearchableBody = getSearchableBody;
+
+function getLowerSearchBody(data, isReq) {
+  return isSearchableBody(data) ? getLowerBody(data, isReq) : '';
+}
+exports.getLowerSearchBody = getLowerSearchBody;
+
 exports.getHex = function (data) {
-  initData(data);
+  if (data[HEX_KEY] == null) {
+    if (data[BODY_KEY] == null) {
+      initBody(data);
+    }
+    data[HEX_KEY] = data.base64 && !data._hasError ? decodeBase64Hex(data.base64) : '';
+  }
   return data[HEX_KEY] || '';
 };
 
@@ -2106,7 +2089,7 @@ function parseRawJson(str, quite) {
 exports.parseRawJson = parseRawJson;
 
 function parseHeaders(str) {
-  var headers = {};
+  var headers = createObj();
   str = str.split(CRLF_RE);
   str.forEach(function (line) {
     var index = line.indexOf(':');
@@ -2249,10 +2232,6 @@ function changePageName(name) {
 
 exports.changePageName = changePageName;
 
-exports.getTempName = function () {
-  return Date.now() + '' + Math.floor(Math.random() * 10000);
-};
-
 function readFile(file, callback, type) {
   var reader = new FileReader();
   var done;
@@ -2271,7 +2250,7 @@ function readFile(file, callback, type) {
   reader[isText ? 'readAsText' : 'readAsArrayBuffer'](file);
   reader.onerror = execCallback;
   reader.onabort = function () {
-    execCallback(new Error('Aborted'));
+    execCallback(new Error('aborted'));
   };
   reader.onload = function () {
     var result = reader.result;
@@ -2399,7 +2378,7 @@ exports.parseImportData = function (data, modal, isValues) {
     });
   };
   if (isArr(data)) {
-    var map = {};
+    var map = createObj();
     data.forEach(function (item) {
       var name = item && item.name;
       if (notEStr(name) && !map[name]) {
@@ -2562,7 +2541,7 @@ function parseUploadBody(body, boundary, needObj) {
   var end = strToByteArray('\r\n' + sep);
   var len = start.length;
   var index = indexOfList(body, start);
-  var result = needObj ? {} : [];
+  var result = needObj ? createObj() : [];
   while (index >= 0) {
     index += len;
     var hIndex = indexOfList(body, BODY_SEP, index - 2);
@@ -3319,7 +3298,7 @@ exports.getDialogTitle = function(name, action) {
 };
 
 var CONTROL_RE =
-  /[\u001e\u001f\u200e\u200f\u200d\u200c\u202a\u202d\u202e\u202c\u206e\u206f\u206b\u206a\u206d\u206c]+/g;
+  /[\u001e\u001f\u200e\u200f\u200d\u200c\u202a\u202d\u202e\u202c\u206e\u206f\u206b\u206a\u206d\u206c]+/g; // eslint-disable-line no-misleading-character-class
 var MULTI_LINE_VALUE_RE =
   /^[^\n\r\S]*(```+)[^\n\r\S]*(\S+)[^\n\r\S]*[\r\n](?:([\s\S]*?)[\r\n])??[^\n\r\S]*\1\s*$/gm;
 
@@ -3370,14 +3349,6 @@ exports.handleClickLocate = function(text) {
     index = text.indexOf(':');
     var type = text.substring(0, index);
     var name = text.substring(index + 1).trim();
-    if (!type || !name) {
-      if (text === 'Service Rules') {
-        showService('serviceRules', true);
-      } else if (text === 'Mock Rules') {
-        showService('mockRules', true);
-      }
-      return;
-    }
     if (type === 'File') {
       trigger('showRules', name);
     } else if (type === 'Plugin') {
@@ -3419,7 +3390,7 @@ exports.shakeElem = function (elem) {
   }, 600);
 };
 
-var INVALID_NAME_RE = /[\u001e\u001f\u200e\u200f\u200d\u200c\u202a\u202d\u202e\u202c\u206e\u206f\u206b\u206a\u206d\u206c'<>:"\\/|?*]+/g;
+var INVALID_NAME_RE = /[\u001e\u001f\u200e\u200f\u200d\u200c\u202a\u202d\u202e\u202c\u206e\u206f\u206b\u206a\u206d\u206c'<>:"\\/|?*]+/g; // eslint-disable-line no-misleading-character-class
 var START_SPACE_RE = /^\s+/;
 
 exports.formatFilename = function(name) {
@@ -3531,7 +3502,7 @@ exports.isWildcard = function (str) {
       domain.indexOf('*') !== -1 ||
       domain.indexOf('~') !== -1 ||
       /^\.[^./?]+\.[^/?]/.test(domain)
-    );
+  );
 };
 
 

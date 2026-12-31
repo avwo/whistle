@@ -1,7 +1,8 @@
 require('../css/req-data.css');
 require('react-virtualized/styles.css');
 
-var RV = require('react-virtualized/dist/umd/react-virtualized');
+var AutoSizer = require('react-virtualized/dist/commonjs/AutoSizer').default;
+var List = require('react-virtualized/dist/commonjs/List').default;
 var React = require('react');
 var findDOMNode = require('react-dom').findDOMNode;
 var $ = require('jquery');
@@ -28,11 +29,12 @@ var getHide = util.getHide;
 var isCtrl = util.isCtrl;
 var isShift = util.isShift;
 var canAbort = util.canAbort;
+var createObj = util.createObj;
 var TREE_ROW_HEIGHT = 24;
 var ROW_STYLE = { outline: 'none' };
 var globalWin = window;
-var columnState = {};
-var columnKeys = {};
+var columnState = createObj();
+var columnKeys = createObj();
 var CMD_RE = /^:dump\s+(\d{1,15})\s*$/;
 var BODY_FILTER = /(^\s*|\s+)(content|c|b|body):/i;
 var BASE_DOM = '.ReactVirtualized__Grid:first';
@@ -40,6 +42,7 @@ var MAX_LEN = 64;
 var KW_TIPS = util.KW_TIPS;
 var ERROR_STYLE = 'w-error-status';
 var FROM_FLAG = '&from_5b6af7b9884e1165';
+var EXCLUDE_TIP = 'Exclude All Matching ';
 var HINTS = [
   '<' + KW_TIPS + 'URL>',
   'd:<' + KW_TIPS + 'domain>',
@@ -60,7 +63,7 @@ var contextMenuList = [
       { name: 'Unmark' },
       { name: 'Edit Rules' },
       { name: 'Test Rules' }
-    ].concat(util.NETWORK_ACTIONS)
+    ]
   },
   {
     name: 'Show',
@@ -130,8 +133,8 @@ var contextMenuList = [
     name: 'Settings',
     list: [
       { name: 'Edit Settings' },
-      { name: 'Exclude All Matching Hosts', action: 'excludeHost' },
-      { name: 'Exclude All Matching URLs', action: 'excludeUrl' }
+      { name: EXCLUDE_TIP + 'Hosts', action: 'excludeHost' },
+      { name: EXCLUDE_TIP + 'URLs', action: 'excludeUrl' }
     ]
   },
   { name: 'Save' },
@@ -144,6 +147,10 @@ var contextMenuList = [
   },
   { name: 'Help', sep: true }
 ];
+
+var showRulesDialog = function(data) {
+  trigger('showRulesDialog', data);
+};
 
 var getCellText = function (target) {
   return ((target.attr('data-custom') ? target.attr('title') : target.text()) || '').trim();
@@ -293,14 +300,15 @@ function getType(className) {
 var END_RE = /:\/(.+)\/([miud]{0,4})$/;
 var cacheKeys = {};
 
-function getValue(item, key, name) {
+function getValue(item, key) {
   var regex;
   var decode;
   var index = key.indexOf(':/');
   var match = index !== -1 && END_RE.exec(key);
   if (match) {
-    var cache = cacheKeys[key];
-    if (cache && cache.rawKey === key) {
+    var rawKey = key;
+    var cache = cacheKeys[rawKey];
+    if (cache && cache.rawKey === rawKey) {
       key = cache.key;
       regex = cache.regex;
       decode = cache.decode;
@@ -314,10 +322,14 @@ function getValue(item, key, name) {
       try {
         regex = new RegExp(pattern, flags);
       } catch (e) {}
-      cache = { rawKey: key, regex: regex, decode: decode };
       key = key.substring(0, index);
-      cache.key = key;
-      cacheKeys[key] = cache;
+      cache = {
+        rawKey: rawKey,
+        key: key,
+        regex: regex,
+        decode: decode
+      };
+      cacheKeys[rawKey] = cache;
     }
   }
   var value;
@@ -428,13 +440,13 @@ var Row = React.createClass({
                 var key1 = dataCenter.custom1Key;
                 if (util.notEStr(key1)) {
                   isCustom = true;
-                  item.custom1 = getValue(item, key1, name);
+                  item.custom1 = getValue(item, key1);
                 }
               } else if (name === 'custom2') {
                 var key2 = dataCenter.custom2Key;
                 if (util.notEStr(key2)) {
                   isCustom = true;
-                  item.custom2 = getValue(item, key2, name);
+                  item.custom2 = getValue(item, key2);
                 }
               } else if (name === 'path') {
                 value = item.shortPath;
@@ -459,7 +471,7 @@ var Row = React.createClass({
                   title={col.showTitle ? (url || value) : null}
                 >
                   {util.isFunc(col.getIcon) ? col.getIcon(item) : null}
-                  {icon ? <img className="w-cell-img" src={icon} /> : null}
+                  {icon && util.isStr(icon) ? <img className="w-cell-img" src={icon} /> : null}
                   {isCustom && value && value.length > 1690 ? value.substring(0, 1680) + '...' : value}
                 </td>
               );
@@ -651,7 +663,7 @@ var ReqData = React.createClass({
     self.content = findDOMNode(self.refs.content);
     var clickedCount = 0;
     self.$content = $(self.content)
-      .on('dblclick', 'tr', function (e) {
+      .on('dblclick', 'tr', function () {
         if (clickedCount > 2) {
           trigger('toggleDetailTab');
         }
@@ -933,6 +945,7 @@ var ReqData = React.createClass({
       return [item];
     };
     self.currentFocusItem = null;
+    var isEmudhra;
     switch (parentAction || action) {
     case 'New Tab':
       curUrl && globalWin.open(curUrl);
@@ -989,7 +1002,7 @@ var ReqData = React.createClass({
       trigger('exportSessions', getSessions());
       break;
     case 'Edit Rules':
-      trigger('showRulesDialog', {filename: getRulesFile(item)});
+      showRulesDialog({filename: getRulesFile(item)});
       break;
     case 'Test Rules':
       trigger('showTestRuleDialog', {session: item, treeNode: treeId && modal.getTreeNode(treeId)});
@@ -1075,10 +1088,9 @@ var ReqData = React.createClass({
       trigger('showAddRulesDialog', {session: item, treeNode: treeId && modal.getTreeNode(treeId), type: action});
       break;
     case 'Emudhra':
-      trigger('showRulesDialog', { rules: '* enable://emudhra includeFilter://clientIp:' + item.req.ip });
-      break;
-    case 'iOS/MacOS (BoringSSL)':
-      trigger('showRulesDialog', { rules: '* enable://boringssl includeFilter://clientIp:' + item.req.ip });
+      isEmudhra = true;
+    case 'iOS/MacOS (BoringSSL)': // eslint-disable-line no-fallthrough
+      showRulesDialog({ rules: '* enable://' + (isEmudhra ? 'emudhra' : 'boringssl') + ' includeFilter://clientIp:' + item.req.ip });
       break;
     }
   },
@@ -1286,6 +1298,7 @@ var ReqData = React.createClass({
     var pluginItem = contextMenuList[10];
     rulesItem.hide = dataCenter.hideRulesEditor;
     rulesItem.list[5].disabled = disabled;
+    rulesItem.list[6].disabled = disabled;
     contextMenuList[9].disabled = contextMenuList[7].disabled = clickBlank && !selectedCount;
     util.addPluginMenus(
       pluginItem,
@@ -1367,8 +1380,8 @@ var ReqData = React.createClass({
     var name = target.className;
     var order;
     if (name == 'order') {
-      columnState = {};
-      columnKeys = {};
+      columnState = createObj();
+      columnKeys = createObj();
     } else {
       order = columnState[name];
       columnKeys[name] = util.attr(target, 'data-key');
@@ -1585,6 +1598,13 @@ var ReqData = React.createClass({
     var record = state.record;
     var notQuery = storage.get('urlType') === '-';
     var composerReqId = self._curComposerReqId;
+    var hasSort = false;
+    util.toKeys(columnState).some(function (name) {
+      if (columnState[name]) {
+        hasSort = true;
+        return true;
+      }
+    });
     var len = list.length;
     var hasChanged = !len;
     self.startIndex = null;
@@ -1610,7 +1630,7 @@ var ReqData = React.createClass({
             <table className="table">
               <thead>
                 <tr onClick={self.orderBy} onContextMenu={self.onHeadCtxMenu}>
-                  <th className="order" data-name="order">#</th>
+                  <th className="order" data-name="order" style={hasSort ? { color: 'var(--c-link)' } : null}>#</th>
                   {columnList.map(self.renderColumn)}
                 </tr>
               </thead>
@@ -1629,10 +1649,10 @@ var ReqData = React.createClass({
             }
             onDragStart={self.onDragStart}
           >
-            <RV.AutoSizer ref="content">
+            <AutoSizer ref="content">
               {function (size) {
                 return (
-                  <RV.List
+                  <List
                     ref="list"
                     rowHeight={isTreeView ? TREE_ROW_HEIGHT : 28}
                     width={size.width}
@@ -1669,7 +1689,7 @@ var ReqData = React.createClass({
                   />
                 );
               }}
-            </RV.AutoSizer>
+            </AutoSizer>
           </div>
         </div>
         <BackToBottomBtn ref="backBtn" hide={isTreeView} onClick={self.autoRefresh} />

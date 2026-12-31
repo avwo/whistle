@@ -5,7 +5,7 @@ var getBridge = require('./bridge');
 var MAX_COUNT = 6;
 var MAX_CACHE_TIME = 1000 * 60 * 3;
 var TIMEOUT = 1000 * 60;
-var cache = {};
+var cache = util.createObj();
 var latestItem;
 var toKeys = util.toKeys;
 

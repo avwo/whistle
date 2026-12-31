@@ -14,6 +14,7 @@ var BODY_ACTIONS = util.BODY_ACTIONS;
 var getRandomKey = util.getRandomKey;
 var getInjectValue = util.getInjectValue;
 var removeSpaces = util.removeSpaces;
+var createObj = util.createObj;
 
 var RequestRule = React.createClass({
   mixins: [ruleMixin],
@@ -88,7 +89,7 @@ var RequestRule = React.createClass({
       switch(action.type) {
       case URL_ACTIONS[0]:
         if (!params) {
-          params = {};
+          params = createObj();
           paramsKey = getRandomKey('urlParams_');
           rules.push('urlParams://{' + paramsKey + '}');
         }
@@ -141,7 +142,7 @@ var RequestRule = React.createClass({
       case BODY_ACTIONS[3]:
         if (key) {
           if (!reqReplace) {
-            reqReplace = {};
+            reqReplace = createObj();
             reqReplaceKey =  getRandomKey('reqReplace_');
             rules.push('reqReplace://{' + reqReplaceKey + '}');
           }

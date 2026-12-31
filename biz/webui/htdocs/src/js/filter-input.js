@@ -47,7 +47,7 @@ var FilterInput = React.createClass({
       try {
         var hintList = JSON.parse(storage.get(hintKey));
         if (util.isArr(hintList)) {
-          var map = {};
+          var map = util.createObj();
           self.allHintList = hintList
             .map(function (key) {
               return util.isStr(key) ? key.substring(0, MAX_LEN) : null;

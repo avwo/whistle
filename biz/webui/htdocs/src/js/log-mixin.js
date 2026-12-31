@@ -7,7 +7,7 @@ var RecordBtn = require('./record-btn');
 var MAX_COUNT = 360;
 var PAGE_SIZE = 30;
 var MAX_FILE_SIZE = 1024 * 1024 * 2;
-var LOG_TEXT_KEY = window.Symbol ? window.Symbol('logText') : 'logText';
+var LOG_TEXT_KEY = window.Symbol('logText');
 var scrollAtBottom =util.scrollAtBottom;
 var trigger = util.trigger;
 

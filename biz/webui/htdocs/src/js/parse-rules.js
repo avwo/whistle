@@ -8,6 +8,7 @@ var WEB_PROTOCOL_RE = /^(?:https?|wss?|tunnel):\/\//;
 var URL_RE = /^[^@%\\/\{\}\(\)<>]*[^@%\\/\{\}\(\)<>:](?:\/|$)/;
 var OLD_FILTER_RE = /^filter:\/\/\w+:.+$/;
 var FILTER_RE = /^(lineProps|excludeFilter|includeFilter):\/\/.*$/;
+var createObj = util.createObj;
 
 
 function isPattern(item) {
@@ -56,10 +57,10 @@ module.exports = function (str) {
   if (!str) {
     return '';
   }
-  var values = {};
-  var rawValues = {};
+  var values = createObj();
+  var rawValues = createObj();
   var rules = [];
-  var map = {};
+  var map = createObj();
   var addRules = function(rule, filters) {
     rule = filters ? rule.concat(filters) : rule;
     var l = rule.join(' ');

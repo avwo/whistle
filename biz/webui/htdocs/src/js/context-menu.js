@@ -37,6 +37,10 @@ var ContextMenu = React.createClass({
     });
   },
   componentDidUpdate: function () {
+    if (!this.state.visible && this._hiddenRendered) {
+      return;
+    }
+    this._hiddenRendered = !this.state.visible;
     ReactDOM.unstable_renderSubtreeIntoContainer(
       this,
       this.getPopup(),

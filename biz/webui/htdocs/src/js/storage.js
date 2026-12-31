@@ -1,7 +1,7 @@
 var PREFIX = location.href
   .replace(/[?#].*$/, '')
   .replace(/\/index.html$/i, '/');
-var cache = {};
+var cache = Object.create(null);
 var stroage = window.localStorage;
 
 function getKey(key) {
@@ -27,10 +27,4 @@ exports.get = function (key, noCache) {
     return noCache ? stroage[key] : cache[key] || stroage[key];
   } catch (e) {}
   return cache[key];
-};
-
-exports.remove = function(key) {
-  try {
-    stroage.removeItem(getKey(key));
-  } catch (e) {}
 };
